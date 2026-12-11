@@ -54,6 +54,18 @@ function getTotalGames(playerId: number, gameId: number, matchId: number, season
   return result.count;
 }
 
+/** Games milestone counting is all-time: short seasons would otherwise make
+ *  the 500+ thresholds unreachable (a 120-game season never grants 'committed'). */
+function getTotalGamesAllTime(playerId: number, gameId: number, matchId: number): number {
+  const result = db.prepare(`
+    SELECT COUNT(DISTINCT mp.match_id) as count
+    FROM match_participants mp
+    JOIN matches m ON mp.match_id = m.id
+    WHERE mp.player_id = ? AND m.game_id = ? AND m.id <= ?
+  `).get(playerId, gameId, matchId) as { count: number };
+  return result.count;
+}
+
 // Get player's lowest elo ever in a game type within a season (season ledger)
 function getLowestElo(playerId: number, gameId: number, seasonId: number): number | null {
   const result = db.prepare(`
@@ -65,6 +77,20 @@ function getLowestElo(playerId: number, gameId: number, seasonId: number): numbe
       SELECT elo as elo_before FROM player_ratings WHERE player_id = ? AND game_id = ? AND season_id = ?
     )
   `).get(playerId, gameId, seasonId, playerId, gameId, seasonId) as { lowest: number | null } | null;
+  return result?.lowest ?? null;
+}
+
+// All-time counterpart (continuous alltime ledger, rating row season_id = 0)
+function getLowestEloAllTime(playerId: number, gameId: number): number | null {
+  const result = db.prepare(`
+    SELECT MIN(alltime_elo_before) as lowest FROM (
+      SELECT mp.alltime_elo_before FROM match_participants mp
+      JOIN matches m ON mp.match_id = m.id
+      WHERE mp.player_id = ? AND m.game_id = ?
+      UNION
+      SELECT elo as alltime_elo_before FROM player_ratings WHERE player_id = ? AND game_id = ? AND season_id = 0
+    )
+  `).get(playerId, gameId, playerId, gameId) as { lowest: number | null } | null;
   return result?.lowest ?? null;
 }
 
@@ -557,7 +583,7 @@ export function checkAchievements(context: AchievementContext): AchievementResul
 
   // ===== MILESTONE DETECTION =====
 
-  // Game count milestones
+  // Game count milestones — all-time totals (see getTotalGamesAllTime note)
   const milestones: [number, string][] = [
     [100, 'mostly_harmless'],
     [500, 'committed'],
@@ -567,7 +593,7 @@ export function checkAchievements(context: AchievementContext): AchievementResul
   ];
 
   for (const p of participants) {
-    const totalGames = getTotalGames(p.player_id, gameId, matchId, seasonId);
+    const totalGames = getTotalGamesAllTime(p.player_id, gameId, matchId);
     for (const [threshold, name] of milestones) {
       if (totalGames === threshold) {
         results.push({
@@ -580,12 +606,38 @@ export function checkAchievements(context: AchievementContext): AchievementResul
     }
   }
 
-  // Improver: Gain 100 skill points from lowest point within the season ledger
+  // Season-tier game count milestones (reset every season)
+  const seasonMilestones: [number, string][] = [
+    [10, 'warmed_up'],
+    [50, 'season_regular'],
+    [100, 'season_veteran']
+  ];
+
   for (const p of participants) {
-    const lowestElo = getLowestElo(p.player_id, gameId, seasonId);
+    const seasonGames = getTotalGames(p.player_id, gameId, matchId, seasonId);
+    for (const [threshold, name] of seasonMilestones) {
+      if (seasonGames === threshold) {
+        results.push({
+          achievementName: name,
+          playerId: p.player_id,
+          matchId,
+          metadata: { season_games: threshold }
+        });
+      }
+    }
+  }
+
+  // Improver: Gain 100 skill points from lowest point (ALL-TIME ledger, not season)
+  for (const p of participants) {
+    const lowestElo = getLowestEloAllTime(p.player_id, gameId);
     if (lowestElo !== null) {
-      const currentElo = p.elo_after;
-      const justReached = currentElo >= lowestElo + 100 && p.elo_before < lowestElo + 100;
+      const thisElo = db.prepare(`
+        SELECT alltime_elo_before, alltime_elo_after FROM match_participants
+        WHERE match_id = ? AND player_id = ?
+      `).get(matchId, p.player_id) as { alltime_elo_before: number; alltime_elo_after: number } | undefined;
+      if (!thisElo) continue;
+      const currentElo = thisElo.alltime_elo_after;
+      const justReached = currentElo >= lowestElo + 100 && thisElo.alltime_elo_before < lowestElo + 100;
       if (justReached) {
         const existing = db.prepare(`
           SELECT COUNT(*) as count FROM player_achievements pa
@@ -598,7 +650,32 @@ export function checkAchievements(context: AchievementContext): AchievementResul
             achievementName: 'improver',
             playerId: p.player_id,
             matchId,
-            metadata: { from_lowest: currentElo - lowestElo }
+            metadata: { from_lowest: currentElo - lowestElo, ledger: 'alltime' }
+          });
+        }
+      }
+    }
+  }
+
+  // Back on Track: gain 50 skill points from your lowest point THIS SEASON
+  for (const p of participants) {
+    const lowestElo = getLowestElo(p.player_id, gameId, seasonId);
+    if (lowestElo !== null) {
+      const currentElo = p.elo_after;
+      const justReached = currentElo >= lowestElo + 50 && p.elo_before < lowestElo + 50;
+      if (justReached) {
+        const existing = db.prepare(`
+          SELECT COUNT(*) as count FROM player_achievements pa
+          JOIN achievements a ON pa.achievement_id = a.id
+          WHERE pa.player_id = ? AND pa.game_id = ? AND pa.season_id = ? AND a.name = 'back_on_track'
+        `).get(p.player_id, gameId, seasonId) as { count: number };
+
+        if (existing.count === 0) {
+          results.push({
+            achievementName: 'back_on_track',
+            playerId: p.player_id,
+            matchId,
+            metadata: { from_lowest: currentElo - lowestElo, ledger: 'season' }
           });
         }
       }
@@ -726,7 +803,8 @@ export function checkAchievements(context: AchievementContext): AchievementResul
     }
   }
 
-  // Comrades: Play 100 games against the same opponent
+  // Comrades (ALL-TIME): Play 100 games against the same opponent, plus the
+  // season tier at 25 (Sparring Partner, resets every season)
   for (const team of teams) {
     for (const otherTeam of teams) {
       if (team.team === otherTeam.team) continue;
@@ -752,8 +830,7 @@ export function checkAchievements(context: AchievementContext): AchievementResul
               AND mp1.player_id = ? AND mp2.player_id = ?
               AND mp1.team != mp2.team
               AND m.id <= ?
-              AND m.season_id = ?
-          `).get(gameId, playerId, opponentId, matchId, seasonId) as { count: number };
+          `).get(gameId, playerId, opponentId, matchId) as { count: number };
 
           if (gamesAgainst.count === 100) {
             results.push({
@@ -762,6 +839,36 @@ export function checkAchievements(context: AchievementContext): AchievementResul
               matchId,
               metadata: { opponent: playerNameMap.get(opponentId) }
             });
+          }
+
+          // Season tier: 25 games vs the SAME opponent inside one season
+          const gamesAgainstSeason = db.prepare(`
+            SELECT COUNT(DISTINCT m.id) as count
+            FROM matches m
+            JOIN match_participants mp1 ON m.id = mp1.match_id
+            JOIN match_participants mp2 ON m.id = mp2.match_id
+            WHERE m.game_id = ?
+              AND mp1.player_id = ? AND mp2.player_id = ?
+              AND mp1.team != mp2.team
+              AND m.id <= ?
+              AND m.season_id = ?
+          `).get(gameId, playerId, opponentId, matchId, seasonId) as { count: number };
+
+          if (gamesAgainstSeason.count === 25) {
+            const existingSparring = db.prepare(`
+              SELECT COUNT(*) as count FROM player_achievements pa
+              JOIN achievements a ON pa.achievement_id = a.id
+              WHERE pa.player_id = ? AND pa.game_id = ? AND pa.season_id = ? AND a.name = 'sparring_partner'
+                AND JSON_EXTRACT(pa.metadata, '$.opponent') = ?
+            `).get(playerId, gameId, seasonId, playerNameMap.get(opponentId) ?? '') as { count: number };
+            if (existingSparring.count === 0) {
+              results.push({
+                achievementName: 'sparring_partner',
+                playerId: playerId,
+                matchId,
+                metadata: { opponent: playerNameMap.get(opponentId) }
+              });
+            }
           }
         }
       }
