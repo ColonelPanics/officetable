@@ -62,7 +62,13 @@
 - [x] achievements from live game state: wire_to_wire, comeback_kid and marathon are live; future candidates: fastest 3-point burst, never tied after the first point, momentum swings.
 - [ ] Make app look good on mobile
 - [x] Possibility to do live tracking for gambling matches (perhaps gambling records is now just marking that a "record match" as "resolves Bet #15" or whatever? That way there's only ever the live and non-live match entries without the third gambling-specific entry point)
-- [ ] Threaded gchat notifications for live games posting when goals go in? (so not to spam too much, essentially a "match started!" tiny message with all goals in thread, could be like live comms)
+- [x] Threaded gchat notifications for live games posting when goals go in? (so not to spam too much, essentially a "match started!" tiny message with all goals in thread, could be like live comms, opt in/out of live-posting when tracking a live game, probably need a stage after player selection, etc to be like "this is the match you'll be recording, click start to begin the clock!")
 - [x] Fix switcharoo achievement (only give to the one who went up rank -> see Gary vs Oscar 2026-10-20 which awarded to both of them) — fixed: only the climber earns it
 - [x] If a player doesn't have a linked gambling account do not try to pay out to them and don't consider it money going out of the officetable pot — fixed: achievement payouts skip unlinked earners entirely (no pot debit), legs are never queued for unlinked players, and already-queued jobs whose player has no linked account are dropped by the drain (done + note) instead of failing and jamming the queue head (scripts/bank-sync-smoke.ts)
 - [ ] Achievements in match history filter list (will then enable player profile clicking on achievement will take them to match history filtered for every game they got that achievement)
+- [x] Punditry at both season and all-time scope? (e.g. highest/lowest ever skill)
+- [ ] Better handling of early season stats (e.g. biggest skill loss can just end up as the lowest skill gain if no skill has been lost yet and it gets forced to be displayed as a negative)
+- [ ] Are bet odds calc'd from season or all time? Perhaps it should have some all time weighting combined with the season? (e.g. like degrading impact of older skill)
+- [x] Clearer differentiation between personal & global records in the punditry (e.g. getting _their_ lowest skill of all time vs getting _the overall_ lowest skill of all time)
+- [x] Show recent history on place bets page to better inform the gambles (each player's form + h2h history)
+- [x] Show progress on milestone achievements (to make it clear how close. These should exist at both all-time and season scope) 
