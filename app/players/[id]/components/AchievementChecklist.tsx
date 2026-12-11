@@ -6,6 +6,8 @@ interface AllAchievement {
   description: string;
   category: string;
   icon: string | null;
+  /** Earn-ledger: 'alltime' = career totals; 'season' = resets each season. */
+  scope?: string;
 }
 
 interface SeasonInfo {
@@ -42,14 +44,21 @@ const LOCK_ICON = (
   </svg>
 );
 
-function AchievementCard({ achievement, isUnlocked, details, seasonsById, progress }: {
+function AchievementCard({ achievement, isUnlocked, details, seasonsById, progress, isSeasonView }: {
   achievement: AllAchievement;
   isUnlocked: boolean;
   details?: UnlockedDetail;
   seasonsById: Map<number, string>;
   progress?: { current: number; target: number };
+  isSeasonView: boolean;
 }) {
   const displayName = achievement.name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const isSeasonScoped = achievement.scope === 'season';
+  const earnedThisSeason = (details?.season_count ?? 0) > 0;
+  // Season-scope card: earned before but not in the viewed season still shows
+  // this view's progress toward earning it again.
+  const showBar = progress && (!isUnlocked
+    || (isSeasonScoped && isSeasonView && !earnedThisSeason));
 
   return (
     <div
@@ -79,21 +88,26 @@ function AchievementCard({ achievement, isUnlocked, details, seasonsById, progre
         </div>
         {!isUnlocked && LOCK_ICON}
       </div>
-      {progress && !isUnlocked && (
+      {showBar && (
         <div className="mt-1.5">
           <div className="h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
             <div
               className={`h-full rounded-full ${isUnlocked ? 'bg-amber-400' : 'bg-blue-400'}`}
-              style={{ width: `${Math.min(100, (progress.current / progress.target) * 100)}%` }}
+              style={{ width: `${Math.min(100, (progress!.current / progress!.target) * 100)}%` }}
             />
           </div>
           <div className="text-[10px] text-gray-400 mt-0.5">
-            {progress.current.toLocaleString()} / {progress.target.toLocaleString()}
+            {isUnlocked ? 'this season: ' : ''}{progress!.current.toLocaleString()} / {progress!.target.toLocaleString()}
           </div>
         </div>
       )}
       {isUnlocked && details && (
         <div className="mt-1.5 flex items-center gap-2 text-xs text-gray-400 flex-wrap">
+          {isSeasonScoped && isSeasonView && earnedThisSeason && (
+            <span className="bg-green-100 text-green-700 px-1.5 rounded-full font-semibold">
+              ✓ this season
+            </span>
+          )}
           {details.count > 1 && (
             <span className="bg-amber-100 text-amber-700 px-1.5 rounded-full font-semibold">
               ×{details.count}
@@ -118,6 +132,7 @@ function AchievementCard({ achievement, isUnlocked, details, seasonsById, progre
 export function AchievementChecklist({ allAchievements, unlockedIds, unlockedDetails, seasonUnlockedCount = 0, milestoneProgress }: AchievementChecklistProps) {
   const { seasons, seasonView } = useSelectedGame();
   const seasonsById = new Map(seasons.map(s => [s.id as number, s.name]));
+  const isSeasonView = seasonView !== 'alltime';
   // Group achievements by category for visual separation
   const categories = ['milestone', 'ranking', 'streak', 'special', 'time_based'] as const;
   const categoryLabels: Record<string, string> = {
@@ -128,6 +143,19 @@ export function AchievementChecklist({ allAchievements, unlockedIds, unlockedDet
     time_based: '🕐 Time Based',
   };
 
+  /** Milestones split by earn-ledger so all-time career goals and re-earnable
+   *  season goals read as separate sections. */
+  const milestoneSubsections = [
+    {
+      label: '🏅 Milestones — all-time career',
+      items: allAchievements.filter(a => a.category === 'milestone' && a.scope !== 'season'),
+    },
+    {
+      label: '🎖️ Milestones — season goals',
+      items: allAchievements.filter(a => a.category === 'milestone' && a.scope === 'season'),
+    },
+  ];
+
   return (
     <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/30">
       <div className="flex items-center gap-2 mb-4">
@@ -136,14 +164,45 @@ export function AchievementChecklist({ allAchievements, unlockedIds, unlockedDet
         <span className="text-xs text-gray-400 ml-1">
           {unlockedIds.size} earned across all seasons
         </span>
-        {seasonUnlockedCount > 0 && seasonView !== 'alltime' && (
+        {seasonUnlockedCount > 0 && isSeasonView && (
           <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">
             {seasonUnlockedCount} {seasonView === 'current' ? 'this season' : `earned in ${seasons.find(s => s.id === seasonView)?.name ?? 'the selected season'}`}
           </span>
         )}
       </div>
 
+      {milestoneSubsections.map(({ label, items }) => {
+        if (items.length === 0) return null;
+
+        return (
+          <div key={label} className="mb-4">
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+              {label}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {items.map((achievement) => {
+                const isUnlocked = unlockedIds.has(achievement.id);
+                const details = unlockedDetails.get(achievement.id);
+
+                return (
+                  <AchievementCard
+                    key={achievement.id}
+                    achievement={achievement}
+                    isUnlocked={isUnlocked}
+                    details={details}
+                    seasonsById={seasonsById}
+                    progress={milestoneProgress?.[achievement.name]}
+                    isSeasonView={isSeasonView}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+
       {categories.map((cat) => {
+        if (cat === 'milestone') return null; // handled by the subsections above
         const catAchievements = allAchievements.filter(a => a.category === cat);
         if (catAchievements.length === 0) return null;
 
@@ -165,6 +224,7 @@ export function AchievementChecklist({ allAchievements, unlockedIds, unlockedDet
                     details={details}
                     seasonsById={seasonsById}
                     progress={milestoneProgress?.[achievement.name]}
+                    isSeasonView={isSeasonView}
                   />
                 );
               })}

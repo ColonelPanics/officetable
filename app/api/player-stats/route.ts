@@ -598,7 +598,7 @@ export async function GET(request: NextRequest) {
 
   // Get all achievement definitions for computing locked vs unlocked
   const allAchievements = db.prepare(`
-    SELECT id, name, description, category, icon
+    SELECT id, name, description, category, icon, COALESCE(scope, 'alltime') as scope
     FROM achievements
     ORDER BY
       CASE category
@@ -609,7 +609,7 @@ export async function GET(request: NextRequest) {
         WHEN 'time_based' THEN 5
         ELSE 6
       END, name
-  `).all() as { id: number; name: string; description: string; category: string; icon: string | null }[];
+  `).all() as { id: number; name: string; description: string; category: string; icon: string | null; scope: string }[];
 
   return NextResponse.json({
     player: {

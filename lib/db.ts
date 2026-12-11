@@ -240,7 +240,10 @@ db.exec(`
     name TEXT UNIQUE NOT NULL,
     description TEXT NOT NULL,
     category TEXT DEFAULT 'general',
-    icon TEXT
+    icon TEXT,
+    /** Earn-ledger scope: 'alltime' = counts career totals; 'season' = resets
+     *  and re-earns every season (milestone season tier). */
+    scope TEXT DEFAULT 'alltime'
   )
 `);
 

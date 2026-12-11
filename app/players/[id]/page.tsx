@@ -70,6 +70,8 @@ interface AllAchievement {
   description: string;
   category: string;
   icon: string | null;
+  /** Earn-ledger: 'alltime' = career totals; 'season' = resets each season. */
+  scope?: string;
 }
 
 interface GameStat {
