@@ -379,7 +379,7 @@ export async function GET(request: NextRequest) {
       ['mostly_harmless', 100], ['committed', 500], ['dangerous', 1000],
       ['resident', 2000], ['elite', 10000],
     ];
-    const milestone_progress: Record<string, { current: number; target: number }> = {};
+    const milestone_progress: Record<string, { current: number; target: number; detail?: string }> = {};
     const allTimeGames = db.prepare(`
       SELECT COUNT(DISTINCT m.id) as count
       FROM match_participants mp JOIN matches m ON mp.match_id = m.id
@@ -402,36 +402,46 @@ export async function GET(request: NextRequest) {
     `).get(parseInt(playerId), game.id) as { elo: number } | undefined;
     const lowestAt = lowestAllTime?.lowest ?? null;
     if (lowestAt !== null && alltimeRating) {
-      milestone_progress['improver'] = { current: Math.max(0, Math.round(alltimeRating.elo - lowestAt)), target: 100 };
+      milestone_progress['improver'] = { current: Math.max(0, Math.round(alltimeRating.elo - lowestAt)), target: 100, detail: `from lowest ${lowestAt.toFixed(1)}` };
     }
     const bestRivalryAllTime = db.prepare(`
-      SELECT COUNT(DISTINCT m.id) as count
+      SELECT COUNT(DISTINCT m.id) as count, p.name as opp
       FROM matches m
       JOIN match_participants mp1 ON m.id = mp1.match_id
       JOIN match_participants mp2 ON m.id = mp2.match_id
+      JOIN players p ON p.id = mp2.player_id
       WHERE mp1.player_id = ? AND mp1.team != mp2.team AND m.game_id = ?
       GROUP BY mp2.player_id
       ORDER BY count DESC
       LIMIT 1
-    `).get(parseInt(playerId), game.id) as { count: number } | undefined;
-    milestone_progress['comrades'] = { current: bestRivalryAllTime?.count ?? 0, target: 100 };
+    `).get(parseInt(playerId), game.id) as { count: number; opp: string } | undefined;
+    milestone_progress['comrades'] = {
+      current: bestRivalryAllTime?.count ?? 0,
+      target: 100,
+      detail: bestRivalryAllTime?.opp ? `best: ${bestRivalryAllTime.opp}` : undefined,
+    };
     if (!isAllTime) {
       milestone_progress['warmed_up'] = { current: stats.total_matches, target: 10 };
       milestone_progress['season_regular'] = { current: stats.total_matches, target: 50 };
       milestone_progress['season_veteran'] = { current: stats.total_matches, target: 100 };
-      milestone_progress['back_on_track'] = { current: Math.max(0, Math.round(currentElo - lowestElo)), target: 50 };
+      milestone_progress['back_on_track'] = { current: Math.max(0, Math.round(currentElo - lowestElo)), target: 50, detail: `from lowest ${lowestElo.toFixed(1)}` };
       const bestRivalrySeason = db.prepare(`
-        SELECT COUNT(DISTINCT m.id) as count
+        SELECT COUNT(DISTINCT m.id) as count, p.name as opp
         FROM matches m
         JOIN match_participants mp1 ON m.id = mp1.match_id
         JOIN match_participants mp2 ON m.id = mp2.match_id
+        JOIN players p ON p.id = mp2.player_id
         WHERE mp1.player_id = ? AND mp1.team != mp2.team AND m.game_id = ?
           AND m.season_id = ?
         GROUP BY mp2.player_id
         ORDER BY count DESC
         LIMIT 1
-      `).get(parseInt(playerId), game.id, targetSeasonId) as { count: number } | undefined;
-      milestone_progress['sparring_partner'] = { current: bestRivalrySeason?.count ?? 0, target: 25 };
+      `).get(parseInt(playerId), game.id, targetSeasonId) as { count: number; opp: string } | undefined;
+      milestone_progress['sparring_partner'] = {
+        current: bestRivalrySeason?.count ?? 0,
+        target: 25,
+        detail: bestRivalrySeason?.opp ? `best: ${bestRivalrySeason.opp}` : undefined,
+      };
     }
 
     // Achievements — ALWAYS the all-time rollup (A5): every earned entry stays

@@ -126,7 +126,7 @@ interface GameSectionProps {
     current_streak: string;
     achievements: Achievement[];
     /** Milestone-achievement progress in the view's scope. */
-    milestone_progress?: Record<string, { current: number; target: number }>;
+    milestone_progress?: Record<string, { current: number; target: number; detail?: string }>;
   };
   playerId: number;
   recentMatches: RecentMatch[];

@@ -34,8 +34,9 @@ interface AchievementChecklistProps {
   unlockedDetails: Map<number, UnlockedDetail>;
   /** Distinct achievements earned at least once in the currently scoped season. */
   seasonUnlockedCount?: number;
-  /** Milestone-achievement counters in the view's scope (all-time or one season). */
-  milestoneProgress?: Record<string, { current: number; target: number }>;
+  /** Milestone-achievement counters in the view's scope (all-time or one season).
+   *  detail is optional context next to the bar, e.g. the rival behind it. */
+  milestoneProgress?: Record<string, { current: number; target: number; detail?: string }>;
 }
 
 const LOCK_ICON = (
@@ -49,7 +50,7 @@ function AchievementCard({ achievement, isUnlocked, details, seasonsById, progre
   isUnlocked: boolean;
   details?: UnlockedDetail;
   seasonsById: Map<number, string>;
-  progress?: { current: number; target: number };
+  progress?: { current: number; target: number; detail?: string };
   isSeasonView: boolean;
 }) {
   const displayName = achievement.name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -97,7 +98,9 @@ function AchievementCard({ achievement, isUnlocked, details, seasonsById, progre
             />
           </div>
           <div className="text-[10px] text-gray-400 mt-0.5">
-            {isUnlocked ? 'this season: ' : ''}{progress!.current.toLocaleString()} / {progress!.target.toLocaleString()}
+            {isUnlocked ? 'this season: ' : ''}
+            {progress!.detail && <span className="mr-1">{progress!.detail}</span>}
+            {progress!.current.toLocaleString()} / {progress!.target.toLocaleString()}
           </div>
         </div>
       )}
