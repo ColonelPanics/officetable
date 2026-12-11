@@ -508,6 +508,7 @@ export default function LeaderboardClient({
                   <div className="text-2xl font-bold text-amber-600 mt-1">
                     {(gameRecords.highest_win_rate.value as number).toFixed(0)}%
                   </div>
+                  <div className="text-[10px] text-amber-500 mt-1">min 20 games</div>
                 </Link>
               )}
               {gameRecords.longest_win_streak && (
