@@ -24,8 +24,8 @@ assert(facts.every(f => typeof f.notable === 'boolean'), 'every fact has a notab
 
 // Record facts (notable) always name their scope in prose too (gchat face)
 const recordFacts = facts.filter(f => f.notable);
-assert(recordFacts.every(f => /record\)/.test(f.description) || f.type.endsWith('_broken') || f.type === 'h2h_biggest_match'),
-  'notable record lines carry "(... record)" or are break/h2h-biggest facts');
+assert(recordFacts.every(f => /record\)/.test(f.description) || /of all time/.test(f.description) || f.type.endsWith('_broken') || f.type === 'h2h_biggest_match'),
+  'notable record lines carry "(... record)" or "... of all time" or are break/h2h-biggest facts');
 
 // Rollup: at most one run-family fact (record or broken, solo or h2h) per player
 const RUN_TYPES = new Set(['longest_win_streak', 'longest_lose_streak', 'longest_unbeaten_streak',

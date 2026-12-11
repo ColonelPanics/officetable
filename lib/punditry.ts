@@ -16,6 +16,10 @@ export interface PunditryFact {
 
 type Ledger = 'season' | 'alltime';
 
+/** 'Overall' (cross-player) record claims need a history base to beat — below
+ * this many matches played in the scope, everything is still a first. */
+const GLOBAL_RECORD_GRACE = 20;
+
 interface MatchParticipant {
   player_id: number;
   team: number;
@@ -45,6 +49,60 @@ function getHighestEloBefore(playerId: number, gameId: number, seasonId: number,
     WHERE mp.player_id = ? AND m.game_id = ?${ledger === 'alltime' ? '' : ' AND m.season_id = ?'} AND m.id < ?
   `).get(...(ledger === 'alltime' ? [playerId, gameId, beforeMatchId] : [playerId, gameId, seasonId, beforeMatchId])) as { highest: number | null } | null;
   return result?.highest ?? null;
+}
+
+/**
+ * Game-wide extreme Elo before this match across ALL players (all-time ledger,
+ * continuous values) — distinguishes 'their own record' from 'the overall record'.
+ * With seasonId, the extreme covers that season only (season-ledger Elos).
+ */
+function getGlobalExtremeEloBefore(gameId: number, beforeMatchId: number, kind: 'high' | 'low', seasonId?: number): number | null {
+  const column = seasonId !== undefined ? 'mp.elo_after' : 'mp.alltime_elo_after';
+  const result = db.prepare(`
+    SELECT ${kind === 'high' ? 'MAX' : 'MIN'}(${column}) as extreme
+    FROM match_participants mp
+    JOIN matches m ON mp.match_id = m.id
+    WHERE m.game_id = ? AND m.id < ?${seasonId !== undefined ? ' AND m.season_id = ?' : ''}
+  `).get(...(seasonId !== undefined ? [gameId, beforeMatchId, seasonId] : [gameId, beforeMatchId])) as { extreme: number | null } | null;
+  return result?.extreme ?? null;
+}
+
+/**
+ * Longest streak any player has managed before this match (with seasonId,
+ * that season only). Returns one max per kind.
+ */
+function getGlobalStreakMaxBefore(gameId: number, beforeMatchId: number, seasonId?: number): { win: number; lose: number; unbeaten: number } {
+  const rows = db.prepare(`
+    SELECT mp.player_id, mp.score,
+      (SELECT MAX(mp2.score) FROM match_participants mp2 WHERE mp2.match_id = mp.match_id AND mp2.team != mp.team) as opponent_score
+    FROM match_participants mp
+    JOIN matches m ON mp.match_id = m.id
+    WHERE m.game_id = ? AND m.id < ?${seasonId !== undefined ? ' AND m.season_id = ?' : ''}
+    ORDER BY m.played_at ASC
+  `).all(...(seasonId !== undefined ? [gameId, beforeMatchId, seasonId] : [gameId, beforeMatchId])) as { player_id: number; score: number; opponent_score: number }[];
+  const perPlayer = new Map<number, ('win' | 'loss' | 'draw')[]>();
+  for (const r of rows) {
+    const list = perPlayer.get(r.player_id) ?? [];
+    list.push(r.score > r.opponent_score ? 'win' : r.score < r.opponent_score ? 'loss' : 'draw');
+    perPlayer.set(r.player_id, list);
+  }
+  const max = { win: 0, lose: 0, unbeaten: 0 };
+  for (const results of perPlayer.values()) {
+    const s = computeStreaks(results);
+    if (s.longestWinStreak > max.win) max.win = s.longestWinStreak;
+    if (s.longestLoseStreak > max.lose) max.lose = s.longestLoseStreak;
+    if (s.longestUnbeatenStreak > max.unbeaten) max.unbeaten = s.longestUnbeatenStreak;
+  }
+  return max;
+}
+
+/** Matches played in the scope before this match (grace-period counter). */
+function getMatchCountBefore(gameId: number, beforeMatchId: number, seasonId?: number): number {
+  const result = db.prepare(`
+    SELECT COUNT(DISTINCT m.id) as count FROM matches m
+    WHERE m.game_id = ? AND m.id < ?${seasonId !== undefined ? ' AND m.season_id = ?' : ''}
+  `).get(...(seasonId !== undefined ? [gameId, beforeMatchId, seasonId] : [gameId, beforeMatchId])) as { count: number };
+  return result.count;
 }
 
 /**
@@ -202,14 +260,20 @@ function computeStreaks(results: ('win' | 'loss' | 'draw')[]) {
 function pushStreakRecord(
   facts: PunditryFact[], type: string, playerId: number, playerName: string,
   newLen: number, alltimeRecord: number, seasonRecord: number, minLen: number,
-  seasonName: string, describe: (len: number) => string
+  seasonName: string, describe: (len: number) => string,
+  globalAlltime: { win: number; lose: number; unbeaten: number } | null,
+  globalSeason: { win: number; lose: number; unbeaten: number } | null
 ) {
   if (newLen < minLen) return;
-  let scope: string; let record: number;
+  const kind = type.includes('win') ? 'win' : type.includes('lose') ? 'lose' : 'unbeaten';
+  const kindWord = type.includes('win') ? 'winning' : type.includes('lose') ? 'losing' : 'unbeaten';
+  let scope: string; let record: number; let isGlobal = false;
   if (newLen > alltimeRecord) {
     scope = 'all-time'; record = alltimeRecord;
+    isGlobal = globalAlltime !== null && newLen > globalAlltime[kind];
   } else if (newLen > seasonRecord) {
     scope = seasonName; record = seasonRecord;
+    isGlobal = globalSeason !== null && newLen > globalSeason[kind];
   } else return;
   facts.push({
     type,
@@ -217,8 +281,10 @@ function pushStreakRecord(
     player_name: playerName,
     scope,
     notable: true,
-    description: `${describe(newLen)} (${scope === 'all-time' ? 'an all-time record' : `a ${scope} record`})`,
-    metadata: { streak_length: newLen, record_beaten: record }
+    description: isGlobal
+      ? `${describe(newLen)} — an overall ${scope === 'all-time' ? 'game' : scope} record: nobody ${scope === 'all-time' ? 'in this game' : 'this season'} has had a longer ${kindWord} streak`
+      : `${describe(newLen)} (${scope === 'all-time' ? 'an all-time record' : `a ${scope} record`})`,
+    metadata: { streak_length: newLen, record_beaten: record, global_record: isGlobal }
   });
 }
 
@@ -338,31 +404,51 @@ export function getPunditryForMatch(matchId: number): PunditryFact[] {
   // Get player name map
   const playerNameMap = new Map(participants.map(p => [p.player_id, p.player_name]));
 
+  // Overall (cross-player) record inputs, computed once per match. Each is
+  // null while the scope is still inside the grace period — early matches
+  // produce 'first ever' personal lines, not 'overall' claims.
+  const gameMatchesBefore = getMatchCountBefore(match.game_id, matchId);
+  const seasonMatchesBefore = getMatchCountBefore(match.game_id, matchId, match.season_id);
+  const globalStreakAlltime = gameMatchesBefore >= GLOBAL_RECORD_GRACE ? getGlobalStreakMaxBefore(match.game_id, matchId) : null;
+  const globalStreakSeason = seasonMatchesBefore >= GLOBAL_RECORD_GRACE ? getGlobalStreakMaxBefore(match.game_id, matchId, match.season_id) : null;
+
   for (const p of participants) {
     // 1. Highest ever skill — one line named by the scope it set (all-time wins over season)
     const highestBeforeAlltime = getHighestEloBefore(p.player_id, match.game_id, match.season_id, matchId, 'alltime');
     const highestBeforeSeason = getHighestEloBefore(p.player_id, match.game_id, match.season_id, matchId, 'season');
     const atElo1 = ledgerElo(p, 'alltime').after;
     const sElo1 = ledgerElo(p, 'season').after;
+    // Overall extremes are grace-gated: null until the scope has enough history
+    const overallHigh = gameMatchesBefore >= GLOBAL_RECORD_GRACE ? getGlobalExtremeEloBefore(match.game_id, matchId, 'high') : null;
+    const overallSeasonHigh = seasonMatchesBefore >= GLOBAL_RECORD_GRACE ? getGlobalExtremeEloBefore(match.game_id, matchId, 'high', match.season_id) : null;
+    const name1 = playerNameMap.get(p.player_id) ?? '';
     if (highestBeforeAlltime === null || atElo1 > highestBeforeAlltime) {
+      // 'overall record' = beats every player the scope has ever seen, not just
+      // the player's own history.
+      const isGlobal = overallHigh !== null && atElo1 > overallHigh;
       facts.push({
         type: 'highest_skill',
         player_id: p.player_id,
-        player_name: playerNameMap.get(p.player_id) ?? '',
+        player_name: name1,
         scope: 'all-time',
         notable: true,
-        description: `That match puts ${playerNameMap.get(p.player_id)} on their all-time highest skill (${atElo1.toFixed(1)}) (an all-time record)`,
-        metadata: { elo: atElo1, ledger: 'alltime' }
+        description: isGlobal
+          ? `That match puts ${name1} on the overall highest skill of all time (${atElo1.toFixed(1)}) — higher than anyone in this game has ever been`
+          : `That match puts ${name1} on their own all-time highest skill (${atElo1.toFixed(1)}) (an all-time record)`,
+        metadata: { elo: atElo1, ledger: 'alltime', global_record: isGlobal }
       });
     } else if (highestBeforeSeason === null || sElo1 > highestBeforeSeason) {
+      const isGlobal = overallSeasonHigh !== null && sElo1 > overallSeasonHigh;
       facts.push({
         type: 'highest_skill',
         player_id: p.player_id,
-        player_name: playerNameMap.get(p.player_id) ?? '',
+        player_name: name1,
         scope: seasonName,
         notable: true,
-        description: `That match puts ${playerNameMap.get(p.player_id)} on their highest skill (${sElo1.toFixed(1)}) (a ${seasonName} record)`,
-        metadata: { elo: sElo1, ledger: 'season' }
+        description: isGlobal
+          ? `That match puts ${name1} on the overall highest skill of ${seasonName} (${sElo1.toFixed(1)}) — higher than anyone this season has been`
+          : `That match puts ${name1} on their own highest skill this season (${sElo1.toFixed(1)}) (a ${seasonName} record)`,
+        metadata: { elo: sElo1, ledger: 'season', global_record: isGlobal }
       });
     }
 
@@ -371,25 +457,36 @@ export function getPunditryForMatch(matchId: number): PunditryFact[] {
     const lowestBeforeSeason = getLowestEloBefore(p.player_id, match.game_id, match.season_id, matchId, 'season');
     const atElo2 = ledgerElo(p, 'alltime').after;
     const sElo2 = ledgerElo(p, 'season').after;
+    const overallLow = gameMatchesBefore >= GLOBAL_RECORD_GRACE ? getGlobalExtremeEloBefore(match.game_id, matchId, 'low') : null;
+    const overallSeasonLow = seasonMatchesBefore >= GLOBAL_RECORD_GRACE ? getGlobalExtremeEloBefore(match.game_id, matchId, 'low', match.season_id) : null;
+    const name2 = playerNameMap.get(p.player_id) ?? '';
     if (lowestBeforeAlltime === null || atElo2 < lowestBeforeAlltime) {
+      // See overall-high note above: 'overall' means beats every prior reading
+      // from any player in the scope, not just this player's own history.
+      const isGlobal = overallLow !== null && atElo2 < overallLow;
       facts.push({
         type: 'lowest_skill',
         player_id: p.player_id,
-        player_name: playerNameMap.get(p.player_id) ?? '',
+        player_name: name2,
         scope: 'all-time',
         notable: true,
-        description: `That match puts ${playerNameMap.get(p.player_id)} on their all-time lowest skill (${atElo2.toFixed(1)}) (an all-time record)`,
-        metadata: { elo: atElo2, ledger: 'alltime' }
+        description: isGlobal
+          ? `That match puts ${name2} on the overall lowest skill of all time (${atElo2.toFixed(1)}) — lower than anyone in this game has ever been`
+          : `That match puts ${name2} on their own all-time lowest skill (${atElo2.toFixed(1)}) (an all-time record)`,
+        metadata: { elo: atElo2, ledger: 'alltime', global_record: isGlobal }
       });
     } else if (lowestBeforeSeason === null || sElo2 < lowestBeforeSeason) {
+      const isGlobal = overallSeasonLow !== null && sElo2 < overallSeasonLow;
       facts.push({
         type: 'lowest_skill',
         player_id: p.player_id,
-        player_name: playerNameMap.get(p.player_id) ?? '',
+        player_name: name2,
         scope: seasonName,
         notable: true,
-        description: `That match puts ${playerNameMap.get(p.player_id)} on their lowest skill (${sElo2.toFixed(1)}) (a ${seasonName} record)`,
-        metadata: { elo: sElo2, ledger: 'season' }
+        description: isGlobal
+          ? `That match puts ${name2} on the overall lowest skill of ${seasonName} (${sElo2.toFixed(1)}) — lower than anyone this season has been`
+          : `That match puts ${name2} on their own lowest skill this season (${sElo2.toFixed(1)}) (a ${seasonName} record)`,
+        metadata: { elo: sElo2, ledger: 'season', global_record: isGlobal }
       });
     }
 
@@ -485,17 +582,20 @@ export function getPunditryForMatch(matchId: number): PunditryFact[] {
     pushStreakRecord(
       facts, 'longest_win_streak', p.player_id, playerNameMap.get(p.player_id) ?? '',
       newStreak.win, alltimeStreaks.longestWinStreak, seasonStreaks.longestWinStreak, 3, seasonName,
-      (len) => `That match hit a longest win streak milestone for ${playerNameMap.get(p.player_id)} (${len} wins)`
+      (len) => `That match hit a longest win streak milestone for ${playerNameMap.get(p.player_id)} (${len} wins)`,
+      globalStreakAlltime, globalStreakSeason
     );
     pushStreakRecord(
       facts, 'longest_lose_streak', p.player_id, playerNameMap.get(p.player_id) ?? '',
       newStreak.lose, alltimeStreaks.longestLoseStreak, seasonStreaks.longestLoseStreak, 3, seasonName,
-      (len) => `That match hit a longest losing streak milestone for ${playerNameMap.get(p.player_id)} (${len} losses)`
+      (len) => `That match hit a longest losing streak milestone for ${playerNameMap.get(p.player_id)} (${len} losses)`,
+      globalStreakAlltime, globalStreakSeason
     );
     pushStreakRecord(
       facts, 'longest_unbeaten_streak', p.player_id, playerNameMap.get(p.player_id) ?? '',
       newStreak.unbeaten, alltimeStreaks.longestUnbeatenStreak, seasonStreaks.longestUnbeatenStreak, 5, seasonName,
-      (len) => `That match hit a longest unbeaten streak milestone for ${playerNameMap.get(p.player_id)} (${len} unbeaten)`
+      (len) => `That match hit a longest unbeaten streak milestone for ${playerNameMap.get(p.player_id)} (${len} unbeaten)`,
+      globalStreakAlltime, globalStreakSeason
     );
 
     // 9. Streak broken — the streak that ended is a fact of the all-time ledger
