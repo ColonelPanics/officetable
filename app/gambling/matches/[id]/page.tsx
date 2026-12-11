@@ -29,6 +29,34 @@ interface Detail {
   can_score: boolean;
   can_cancel: boolean;
   can_correct: boolean;
+  /** Per-participant last 5 games + last 5 meetings between the sides. */
+  form?: GambleFormEntry[];
+  h2h?: GambleH2HMatch[];
+}
+
+interface GambleFormResult {
+  match_id: number;
+  played_at: string;
+  my_score: number;
+  opp_score: number;
+  opponents: string[];
+  result: 'W' | 'L' | 'D';
+}
+
+interface GambleFormEntry {
+  player_id: number;
+  player_name: string;
+  team: number;
+  recent: GambleFormResult[];
+}
+
+interface GambleH2HMatch {
+  played_at: string;
+  red_score: number;
+  blue_score: number;
+  red_names: string[];
+  blue_names: string[];
+  result: 'red' | 'blue' | 'draw';
 }
 
 interface BalanceInfo {
@@ -196,6 +224,8 @@ export default function GambleMatchPage() {
   // Team gambles: full rosters (1v2, 2v2…); legacy 1v1s still come through as
   // a two-seat roster, so everything below is shape-agnostic.
   const roster = detail.participants ?? [];
+  const form = detail.form ?? [];
+  const h2h = detail.h2h ?? [];
   const redSeatCount = roster.filter(p => p.team === 0).length;
   const blueSeatCount = roster.filter(p => p.team === 1).length;
   const shape = roster.length > 2 ? ` (${redSeatCount}v${blueSeatCount})` : '';
@@ -262,6 +292,10 @@ export default function GambleMatchPage() {
       {error && (
         <div className="rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{error}</div>
       )}
+
+      {/* Recent form + h2h — informs the odds-driven bets */}
+      {form && form.length > 0 && <RecentHistory form={form} h2h={h2h ?? []} />}
+
       {notice && (
         <div className="rounded-lg bg-green-50 border border-green-200 text-green-800 px-4 py-3 text-sm">{notice}</div>
       )}
@@ -433,6 +467,81 @@ export default function GambleMatchPage() {
 
 /** Every bet on this match — the full amount each bettor put on each pick,
  *  and (once settled) exactly who won what and who lost. */
+/** Recent history panel: per-player last-5 form chips + last 5 meetings
+ *  between the two sides. Informs bettors on the bet page. */
+function RecentHistory({ form, h2h }: { form: GambleFormEntry[]; h2h: GambleH2HMatch[] }) {
+  const sides: [string, number][] = [['red', 0], ['blue', 1]];
+  const resultColor = (r: string) => r === 'W' ? 'bg-green-100 text-green-700'
+    : r === 'L' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600';
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-card p-5">
+      <div className="text-xs uppercase tracking-wide text-gray-500 mb-3">
+        Recent history — how the sides have been playing
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {sides.map(([sideName, team]) => (
+          <div key={sideName}>
+            {form.filter(e => e.team === team).map(e => (
+              <div key={e.player_id} className="mb-3 last:mb-0">
+                <div className={`text-sm font-semibold mb-1 ${team === 0 ? 'text-red-600' : 'text-blue-600'}`}>
+                  {e.player_name} <span className="text-[10px] font-normal text-gray-400">last 5 in this game</span>
+                </div>
+                {e.recent.length === 0 ? (
+                  <div className="text-xs text-gray-400 italic">no recorded games</div>
+                ) : (
+                  <div className="space-y-1">
+                    {e.recent.map(r => (
+                      <div key={r.match_id} className="flex items-center gap-2 text-xs text-gray-600">
+                        <span className={`px-1.5 py-0.5 rounded font-bold w-6 text-center ${resultColor(r.result)}`}>
+                          {r.result}
+                        </span>
+                        <span className="font-mono">{r.my_score}–{r.opp_score}</span>
+                        <span className="text-gray-400 truncate">
+                          vs {r.opponents.join(', ')}
+                        </span>
+                        <span className="text-gray-300 ml-auto whitespace-nowrap">
+                          {new Date(r.played_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {h2h.length > 0 && (
+        <div className="mt-4 pt-3 border-t border-gray-100">
+          <div className="text-sm font-semibold mb-1.5">
+            Head-to-head
+            <span className="text-[10px] font-normal text-gray-400 ml-1">last {h2h.length} meetings, from the red side</span>
+          </div>
+          <div className="space-y-1">
+            {h2h.map((m, i) => (
+              <div key={i} className="flex items-center gap-2 text-xs text-gray-600">
+                <span className={`px-1.5 py-0.5 rounded font-bold ${
+                  m.result === 'red' ? 'bg-red-100 text-red-700' : m.result === 'blue' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'
+                }`}>
+                  {m.result === 'red' ? 'RED' : m.result === 'blue' ? 'BLUE' : 'DRAW'}
+                </span>
+                <span className="font-mono">{m.red_score}–{m.blue_score}</span>
+                <span className="text-gray-400 truncate">
+                  {m.red_names.join(' & ')} vs {m.blue_names.join(' & ')}
+                </span>
+                <span className="text-gray-300 ml-auto whitespace-nowrap">
+                  {new Date(m.played_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BetsPanel({ bets, pool }: { bets: Bet[]; pool: number }) {
   return (
     <section>

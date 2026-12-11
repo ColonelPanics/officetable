@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
 import {
   getGambleMatch, getBets, getBetPool, deriveStatus, syncStatuses,
-  getSettleSummary, getGambleParticipants,
+  getSettleSummary, getGambleParticipants, getGambleHistory,
 } from '@/lib/gamble';
 import { isWithinEditWindow } from '@/lib/elo';
 import { gambleErrorResponse } from '@/lib/gambleApi';
@@ -68,6 +68,11 @@ export async function GET(
       && Boolean(recordedPlayedAt) && finalScore !== null
       && isWithinEditWindow(recordedPlayedAt!);
 
+    // Recent history to inform bettors: per-participant last 5 games + last 5
+    // meetings between the two sides (empty once settled — the bet window is
+    // closed by then).
+    const history = derived.status === 'settled' ? { form: [], h2h: [] } : getGambleHistory(matchId);
+
     return NextResponse.json({
       match: gm,
       derived_status: derived.status,
@@ -84,6 +89,8 @@ export async function GET(
       can_score: isParticipant && (derived.status === 'awaiting_score' || derived.status === 'bets_closed'),
       can_correct: canCorrect,
       can_cancel: isParticipant && (derived.status === 'open' || derived.status === 'bets_closed' || derived.status === 'awaiting_score'),
+      form: history.form,
+      h2h: history.h2h,
     });
   } catch (error) {
     return gambleErrorResponse(error);

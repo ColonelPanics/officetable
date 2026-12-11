@@ -802,6 +802,130 @@ export function getGambleParticipants(gambleMatchId: number): GambleMatchPlayer[
   `).all(gambleMatchId) as GambleMatchPlayer[];
 }
 
+// ---------------------------------------------------------------------------
+// History: recent form + head-to-head to inform bettors (bet page panels)
+// ---------------------------------------------------------------------------
+
+export interface GambleFormResult {
+  match_id: number;
+  played_at: string;
+  /** This player's (team's) score, opponents' best score. */
+  my_score: number;
+  opp_score: number;
+  opponents: string[];
+  result: 'W' | 'L' | 'D';
+}
+
+export interface GambleFormEntry {
+  player_id: number;
+  player_name: string;
+  team: number;
+  recent: GambleFormResult[];
+}
+
+export interface GambleH2HMatch {
+  played_at: string;
+  red_score: number;
+  blue_score: number;
+  red_names: string[];
+  blue_names: string[];
+  result: 'red' | 'blue' | 'draw';
+}
+
+/** Recent history for a gamble's sides: last 5 games per participant (in this
+ *  game, most recent first) and last 5 matches where the red and blue sides
+ *  met on opposite teams (most recent first). */
+export function getGambleHistory(gambleMatchId: number): { form: GambleFormEntry[]; h2h: GambleH2HMatch[] } {
+  const gm = getGambleMatch(gambleMatchId)!;
+  const roster = gm.participants ?? [];
+  const excludeMatchId = gm.match_id ?? -1;
+
+  const form: GambleFormEntry[] = roster.map(p => {
+    const recent = db.prepare(`
+      SELECT mp.match_id, m.played_at, mp.team, mp.score,
+        (SELECT MAX(mp2.score) FROM match_participants mp2
+         WHERE mp2.match_id = mp.match_id AND mp2.team != mp.team) as opp_score
+      FROM match_participants mp
+      JOIN matches m ON mp.match_id = m.id
+      WHERE mp.player_id = ? AND m.game_id = ? AND m.id != ?
+      ORDER BY m.played_at DESC, m.id DESC LIMIT 5
+    `).all(p.player_id, gm.game_id, excludeMatchId) as {
+      match_id: number; played_at: string; team: number; score: number; opp_score: number;
+    }[];
+
+    // Opponent names for those (few) matches in a single query
+    const ids = recent.map(r => r.match_id);
+    const peers = ids.length ? db.prepare(`
+      SELECT mp.match_id, mp.team, p.name
+      FROM match_participants mp JOIN players p ON p.id = mp.player_id
+      WHERE mp.match_id IN (${ids.map(() => '?').join(',')})
+    `).all(...ids) as { match_id: number; team: number; name: string }[] : [];
+
+    return {
+      player_id: p.player_id,
+      player_name: p.player_name ?? '',
+      team: p.team,
+      recent: recent.map(r => ({
+        match_id: r.match_id,
+        played_at: r.played_at,
+        my_score: r.score,
+        opp_score: r.opp_score,
+        opponents: peers.filter(q => q.match_id === r.match_id && q.team !== r.team).map(q => q.name),
+        result: r.score > r.opp_score ? 'W' : r.score < r.opp_score ? 'L' : 'D',
+      })),
+    };
+  });
+
+  // Head-to-head: matches where red-side and blue-side players met each other
+  // on opposite teams. Red ids are the gamble sides; per candidate match the
+  // aggregate score is the best score on each gathered side (teams games are
+  // symmetric so this reads the same for every participant).
+  const redIds = roster.filter(p => p.team === 0).map(p => p.player_id);
+  const blueIds = roster.filter(p => p.team === 1).map(p => p.player_id);
+  let h2h: GambleH2HMatch[] = [];
+  if (redIds.length && blueIds.length) {
+    const inRed = redIds.map(() => '?').join(',');
+    const inBlue = blueIds.map(() => '?').join(',');
+    const candidates = db.prepare(`
+      SELECT DISTINCT m.id, m.played_at
+      FROM matches m
+      JOIN match_participants mp1 ON mp1.match_id = m.id
+      JOIN match_participants mp2 ON mp2.match_id = m.id AND mp2.team != mp1.team
+      WHERE m.game_id = ? AND m.id != ?
+        AND ((mp1.player_id IN (${inRed}) AND mp2.player_id IN (${inBlue}))
+          OR (mp1.player_id IN (${inBlue}) AND mp2.player_id IN (${inRed})))
+      ORDER BY m.played_at DESC, m.id DESC LIMIT 20
+    `).all(gm.game_id, excludeMatchId, ...redIds, ...blueIds, ...redIds, ...blueIds) as
+      { id: number; played_at: string }[];
+
+    for (const c of candidates) {
+      if (h2h.length >= 5) break;
+      const parts = db.prepare(`
+        SELECT mp.team, mp.player_id, mp.score, p.name
+        FROM match_participants mp JOIN players p ON p.id = mp.player_id
+        WHERE mp.match_id = ?
+      `).all(c.id) as { team: number; player_id: number; score: number; name: string }[];
+      const redTeam = parts.find(x => redIds.includes(x.player_id))?.team;
+      const blueTeam = parts.find(x => blueIds.includes(x.player_id))?.team;
+      if (redTeam === undefined || blueTeam === undefined || redTeam === blueTeam) continue;
+      const redParts = parts.filter(x => x.team === redTeam);
+      const blueParts = parts.filter(x => x.team === blueTeam);
+      const redScore = Math.max(...redParts.map(x => x.score));
+      const blueScore = Math.max(...blueParts.map(x => x.score));
+      h2h.push({
+        played_at: c.played_at,
+        red_score: redScore,
+        blue_score: blueScore,
+        red_names: redParts.map(x => x.name),
+        blue_names: blueParts.map(x => x.name),
+        result: redScore > blueScore ? 'red' : redScore < blueScore ? 'blue' : 'draw',
+      });
+    }
+  }
+
+  return { form, h2h };
+}
+
 /** Seats of a team challenge in red-then-blue seat order. A NULL player_id is
  *  an open broadcast slot; a non-maker seat with accepted_at NULL still needs
  *  its player to accept. Legacy 1v1 challenges return []. */
