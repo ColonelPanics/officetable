@@ -123,6 +123,8 @@ interface GameSectionProps {
     /** Current streak in the house 'W5'/'L2'/'D1' form ('' = no matches). */
     current_streak: string;
     achievements: Achievement[];
+    /** Milestone-achievement progress in the view's scope. */
+    milestone_progress?: Record<string, { current: number; target: number }>;
   };
   playerId: number;
   recentMatches: RecentMatch[];
@@ -414,6 +416,7 @@ export function GameSection({
         unlockedIds={unlockedIds}
         unlockedDetails={unlockedDetails}
         seasonUnlockedCount={seasonUnlockedCount}
+        milestoneProgress={game.milestone_progress}
       />
 
       {/* Head to Head - Rivals Section */}

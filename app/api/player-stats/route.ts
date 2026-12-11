@@ -370,6 +370,30 @@ export async function GET(request: NextRequest) {
       };
     }
 
+    // Milestone-achievement progress in this scope (checklist bars). Season
+    // view counts only that season — an all-time total says nothing about how
+    // close you are within a single season's ledger.
+    const milestoneThresholds: [string, number][] = [
+      ['mostly_harmless', 100], ['committed', 500], ['dangerous', 1000],
+      ['resident', 2000], ['elite', 10000],
+    ];
+    const milestone_progress: Record<string, { current: number; target: number }> = {};
+    for (const [name, threshold] of milestoneThresholds) {
+      milestone_progress[name] = { current: stats.total_matches, target: threshold };
+    }
+    milestone_progress['improver'] = { current: Math.max(0, Math.round(currentElo - lowestElo)), target: 100 };
+    const mostMatchesAgainst = db.prepare(`
+      SELECT COUNT(DISTINCT m.id) as count
+      FROM matches m
+      JOIN match_participants mp1 ON m.id = mp1.match_id
+      JOIN match_participants mp2 ON m.id = mp2.match_id
+      WHERE mp1.player_id = ? AND mp1.team != mp2.team AND m.game_id = ?${seasonFilter}
+      GROUP BY mp2.player_id
+      ORDER BY count DESC
+      LIMIT 1
+    `).get(...scopeParams([parseInt(playerId), game.id])) as { count: number } | undefined;
+    milestone_progress['comrades'] = { current: mostMatchesAgainst?.count ?? 0, target: 100 };
+
     // Achievements — ALWAYS the all-time rollup (A5): every earned entry stays
     // visible in any season view, tagged with the seasons it was earned in.
     // season_count carries the in-scope-earn count for the summary line.
@@ -440,6 +464,7 @@ export async function GET(request: NextRequest) {
         elo: h.elo_after as number | null,
         date: h.played_at
       })),
+      milestone_progress,
       achievements
     });
   }
