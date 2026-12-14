@@ -29,8 +29,9 @@ const ThemeContext = createContext<ThemeContextType | null>(null);
 const defaultSettings: ThemeSettings = {
   company_name: 'Office Games',
   logo_url: '',
-  primary_color: '#2563eb',
-  accent_color: '#dc2626'
+  // Redesign brand: lime primary, red accent (matches DB seeding too)
+  primary_color: '#c8f056',
+  accent_color: '#ed5261'
 };
 
 // Helper to generate hover and light variants from a hex color
@@ -76,15 +77,15 @@ function getSystemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-/** Resolve a color mode to a concrete theme and toggle the `.dark` class on <html>. */
-function applyColorMode(mode: ColorMode): 'light' | 'dark' {
-  const resolved: 'light' | 'dark' =
-    mode === 'dark' || (mode === 'system' && getSystemPrefersDark()) ? 'dark' : 'light';
-  if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('dark', resolved === 'dark');
+  // Redesign is dark-only: the resolved theme is always dark no matter what
+  // mode a browser saved earlier, so an old 'light' preference can't flash
+  // the retired light theme.
+  function applyColorMode(mode: ColorMode): 'light' | 'dark' {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('dark');
+    }
+    return 'dark';
   }
-  return resolved;
-}
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [settings, setSettings] = useState<ThemeSettings>(defaultSettings);

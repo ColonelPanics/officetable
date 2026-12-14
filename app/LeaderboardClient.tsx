@@ -80,17 +80,6 @@ function formatDbDate(dateStr: string): string {
   });
 }
 
-/** Human countdown from now to a future date. */
-function formatCountdown(target: Date, now: Date): string {
-  const ms = Math.max(0, target.getTime() - now.getTime());
-  const days = Math.floor(ms / 86400000);
-  const hours = Math.floor((ms % 86400000) / 3600000);
-  const minutes = Math.floor((ms % 3600000) / 60000);
-  if (days >= 1) return `${days}d ${hours}h`;
-  if (hours >= 1) return `${hours}h ${minutes}m`;
-  return `${Math.max(minutes, 1)}m`;
-}
-
 interface EmptyStateProps {
   seasonView: 'current' | 'alltime' | number;
   viewedSeason: SeasonInfo | null;
@@ -220,6 +209,11 @@ function LeaderboardEmptyState({
   );
 }
 
+/** Local game formatter (nav has one; the banner needs it too). */
+function gameName(name: string): string {
+  return name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 export default function LeaderboardClient({
   initialScopeKey,
   initialLeaderboard,
@@ -326,76 +320,66 @@ export default function LeaderboardClient({
     <div>
       <SeasonalDecor theme={effectiveTheme} />
 
-      {(viewedSeason || nextSeason) && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          {viewedSeason && (
-            <div className="flex items-center gap-2 bg-card border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-600">
-              <span>🗓️</span>
-              <span className="font-semibold text-gray-800">{viewedSeason.name}</span>
-              <span>
-                {formatDbDate(viewedSeason.start_date)}
-                {' — '}
-                {viewedSeason.end_date
-                  ? formatDbDate(viewedSeason.end_date)
-                  : 'ongoing'}
+      {/* Redesign season banner with live countdown to the next season */}
+      <section className="season-banner mb-8">
+        <div>
+          <div className="eyebrow flex items-center flex-wrap gap-x-2">
+            <span className="pulse-dot" />
+            {selectedGame ? <span>{gameName(selectedGame.name)}</span> : <span>OFFICE TABLE</span>}
+            <span>·</span>
+            <span>{(viewedSeason?.name ?? 'ALL TIME').toUpperCase()}</span>
+            {effectiveTheme.id !== 'none' && (
+              <span
+                className={`bg-gradient-to-r ${effectiveTheme.badgeGradient} text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider`}
+                title={`Seasonal flair — ${effectiveTheme.label}`}
+              >
+                {effectiveTheme.label}
               </span>
-            </div>
-          )}
-          {nextSeason && now && countdownInView && (
-            <div className="flex items-center gap-2 bg-gradient-to-r from-amber-400 to-orange-400 text-white rounded-lg px-3 py-1.5 text-sm font-semibold shadow">
-              <span>⏳</span>
-              <span>
-                {nextSeason.name} starts in {formatCountdown(parseDbDate(nextSeason.start_date), now)}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Wraps on phones — season picker + action row otherwise overflow */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <h1 className="text-3xl font-bold">
-            {effectiveTheme.titleEmoji ? `${effectiveTheme.titleEmoji} ` : ''}
-            Leaderboard
+            )}
+            {seasonalTheme.id !== 'none' && (
+              <SeasonalInlineToggle
+                theme={seasonalTheme}
+                enabled={seasonalOn}
+                onToggle={() => setSeasonalEnabled(!seasonalOn)}
+              />
+            )}
+          </div>
+          <h1 className="text-3xl">
+            Every result<br /><em>goes on record.</em>
           </h1>
-          {effectiveTheme.id !== 'none' && (
-            <span
-              className={`bg-gradient-to-r ${effectiveTheme.badgeGradient} text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow hidden sm:inline-block`}
-              title={`Seasonal flair — ${effectiveTheme.label}`}
-            >
-              {effectiveTheme.label}
-            </span>
-          )}
-          {seasonalTheme.id !== 'none' && (
-            <SeasonalInlineToggle
-              theme={seasonalTheme}
-              enabled={seasonalOn}
-              onToggle={() => setSeasonalEnabled(!seasonalOn)}
-            />
+          {gameStats && (
+            <p className="sub">
+              <strong>{gameStats.total_matches.toLocaleString()} matches</strong> played · {gameStats.active_players} active players
+              {' · '}the table forgets nothing.
+            </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-2 sm:gap-3">
-          <Link
-            href="/matches"
-            className="bg-gray-200 text-gray-800 text-sm px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors"
-          >
-            Match History
-          </Link>
-          <Link
-            href={selectedGameId ? `/matches/new?game=${selectedGameId}` : "/matches/new"}
-            className="bg-primary text-white text-sm px-4 py-2 rounded-lg hover:bg-primary-hover transition-colors"
-          >
-            Record Match
-          </Link>
-          <Link
-            href="/settings"
-            className="bg-gray-200 text-gray-800 text-sm px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors"
-          >
-            Settings
-          </Link>
-        </div>
-      </div>
+        {nextSeason && now && countdownInView && (
+          <div className="countdown">
+            <span className="count-label">NEXT SEASON</span>
+            <div className="count-grid">
+              {(() => {
+                const ms = Math.max(0, parseDbDate(nextSeason.start_date).getTime() - now.getTime());
+                const days = Math.floor(ms / 86400000);
+                const hours = Math.floor((ms % 86400000) / 3600000);
+                const minutes = Math.floor((ms % 3600000) / 60000);
+                const pad = (n: number) => String(n).padStart(2, '0');
+                return (
+                  <>
+                    <b>{pad(days)}<span>DAYS</span></b><i>:</i>
+                    <b>{pad(hours)}<span>HRS</span></b><i>:</i>
+                    <b>{pad(minutes)}<span>MIN</span></b>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="count-foot">
+              <span>{nextSeason.name}</span>
+              <span>{formatDbDate(nextSeason.start_date)}</span>
+            </div>
+          </div>
+        )}
+      </section>
 
       {gameStats && (
         <div className="mb-8 grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -633,7 +617,7 @@ export default function LeaderboardClient({
           now={now}
         />
       ) : (
-        <div className="bg-card rounded-xl shadow-lg overflow-hidden">
+        <div className="bg-card rounded-xl shadow-lg overflow-hidden board-table">
           <div className="overflow-x-auto">
           <table className="min-w-full">
             <thead>
