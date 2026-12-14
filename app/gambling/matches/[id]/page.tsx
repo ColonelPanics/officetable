@@ -50,13 +50,17 @@ interface GambleFormEntry {
   recent: GambleFormResult[];
 }
 
+interface GambleH2HPair {
+  a_name: string;
+  b_name: string;
+  a_score: number;
+  b_score: number;
+}
+
 interface GambleH2HMatch {
   played_at: string;
-  red_score: number;
-  blue_score: number;
-  red_names: string[];
-  blue_names: string[];
-  result: 'red' | 'blue' | 'draw';
+  /** Participant pairings that met in this match (neutral — not red/blue). */
+  pairs: GambleH2HPair[];
 }
 
 interface BalanceInfo {
@@ -516,24 +520,22 @@ function RecentHistory({ form, h2h }: { form: GambleFormEntry[]; h2h: GambleH2HM
         <div className="mt-4 pt-3 border-t border-gray-100">
           <div className="text-sm font-semibold mb-1.5">
             Head-to-head
-            <span className="text-[10px] font-normal text-gray-400 ml-1">last {h2h.length} meetings, from the red side</span>
+            <span className="text-[10px] font-normal text-gray-400 ml-1">last {h2h.length} matches between this gamble's players, any pairing</span>
           </div>
           <div className="space-y-1">
             {h2h.map((m, i) => (
-              <div key={i} className="flex items-center gap-2 text-xs text-gray-600">
-                <span className={`px-1.5 py-0.5 rounded font-bold ${
-                  m.result === 'red' ? 'bg-red-100 text-red-700' : m.result === 'blue' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'
-                }`}>
-                  {m.result === 'red' ? 'RED' : m.result === 'blue' ? 'BLUE' : 'DRAW'}
-                </span>
-                <span className="font-mono">{m.red_score}–{m.blue_score}</span>
-                <span className="text-gray-400 truncate">
-                  {m.red_names.join(' & ')} vs {m.blue_names.join(' & ')}
-                </span>
-                <span className="text-gray-300 ml-auto whitespace-nowrap">
-                  {new Date(m.played_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                </span>
-              </div>
+              m.pairs.map((p, j) => (
+                <div key={`${i}-${j}`} className="flex items-center gap-2 text-xs text-gray-600">
+                  <span className="font-medium truncate">
+                    <span className={p.a_score > p.b_score ? 'font-semibold' : ''}>{p.a_name}</span>
+                    <span className="font-mono mx-1">{p.a_score}–{p.b_score}</span>
+                    <span className={p.b_score > p.a_score ? 'font-semibold' : ''}>{p.b_name}</span>
+                  </span>
+                  <span className="text-gray-300 ml-auto whitespace-nowrap">
+                    {new Date(m.played_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                  </span>
+                </div>
+              ))
             ))}
           </div>
         </div>

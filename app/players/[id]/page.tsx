@@ -175,8 +175,8 @@ export default function PlayerProfilePage() {
     : seasonView !== 'current'
       ? `&season_id=${seasonView}`
       : '';
-  const [headToHeadData, setHeadToHeadData] = useState<Map<number, HeadToHeadOpponent[]>>(new Map());
-  const [headToHeadLoading, setHeadToHeadLoading] = useState<Set<number>>(new Set());
+  const [headToHeadData, setHeadToHeadData] = useState<Map<string, HeadToHeadOpponent[]>>(new Map());
+  const [headToHeadLoading, setHeadToHeadLoading] = useState<Set<string>>(new Set());
   const [expandedGames, setExpandedGames] = useState<Set<number>>(new Set());
 
   useEffect(() => {
@@ -195,16 +195,21 @@ export default function PlayerProfilePage() {
       });
   }, [playerId, seasonView]);
 
-  const loadHeadToHead = (gameId: number) => {
-    if (headToHeadData.has(gameId) || headToHeadLoading.has(gameId)) return;
+  // Cache keyed by game+scope — a scope switch (all-time / season) changes the
+  // data, and a game-only key kept serving the previous scope's rivals table.
+  const h2hKey = (gameId: number) => `${gameId}|${scopeParams || 'current'}`;
 
-    setHeadToHeadLoading(prev => new Set(prev).add(gameId));
+  const loadHeadToHead = (gameId: number) => {
+    const key = h2hKey(gameId);
+    if (headToHeadData.has(key) || headToHeadLoading.has(key)) return;
+
+    setHeadToHeadLoading(prev => new Set(prev).add(key));
     fetch(`/api/head-to-head?player_id=${playerId}&game_id=${gameId}${scopeParams}`)
       .then(res => res.json())
       .then(data => {
         setHeadToHeadData(prev => {
           const next = new Map(prev);
-          next.set(gameId, data.opponents || []);
+          next.set(key, data.opponents || []);
           return next;
         });
       })
@@ -212,7 +217,7 @@ export default function PlayerProfilePage() {
       .finally(() => {
         setHeadToHeadLoading(prev => {
           const next = new Set(prev);
-          next.delete(gameId);
+          next.delete(key);
           return next;
         });
       });

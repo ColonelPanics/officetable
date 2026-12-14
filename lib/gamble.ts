@@ -823,18 +823,23 @@ export interface GambleFormEntry {
   recent: GambleFormResult[];
 }
 
-export interface GambleH2HMatch {
-  played_at: string;
-  red_score: number;
-  blue_score: number;
-  red_names: string[];
-  blue_names: string[];
-  result: 'red' | 'blue' | 'draw';
+export interface GambleH2HPair {
+  a_name: string;
+  b_name: string;
+  a_score: number;
+  b_score: number;
 }
 
-/** Recent history for a gamble's sides: last 5 games per participant (in this
- *  game, most recent first) and last 5 matches where the red and blue sides
- *  met on opposite teams (most recent first). */
+export interface GambleH2HMatch {
+  played_at: string;
+  /** Player pairings from the gamble's roster that met on opposite teams in
+   *  this match (any sides — past team alignment is not the gamble's teaming). */
+  pairs: GambleH2HPair[];
+}
+
+/** Recent history for a gamble's players: last 5 games per participant (in
+ *  this game, most recent first) and last 5 matches where any two of the
+ *  gamble's players met on opposite teams (most recent first). */
 export function getGambleHistory(gambleMatchId: number): { form: GambleFormEntry[]; h2h: GambleH2HMatch[] } {
   const gm = getGambleMatch(gambleMatchId)!;
   const roster = gm.participants ?? [];
@@ -876,26 +881,22 @@ export function getGambleHistory(gambleMatchId: number): { form: GambleFormEntry
     };
   });
 
-  // Head-to-head: matches where red-side and blue-side players met each other
-  // on opposite teams. Red ids are the gamble sides; per candidate match the
-  // aggregate score is the best score on each gathered side (teams games are
-  // symmetric so this reads the same for every participant).
-  const redIds = roster.filter(p => p.team === 0).map(p => p.player_id);
-  const blueIds = roster.filter(p => p.team === 1).map(p => p.player_id);
+  // Head-to-head: recent matches where any two of the gamble's players met on
+  // opposite teams — deliberately not filtered to the current red/blue split,
+  // because past side alignment says less about form than proximity does.
+  const allIds = roster.map(p => p.player_id);
   let h2h: GambleH2HMatch[] = [];
-  if (redIds.length && blueIds.length) {
-    const inRed = redIds.map(() => '?').join(',');
-    const inBlue = blueIds.map(() => '?').join(',');
+  if (allIds.length >= 2) {
+    const inIds = allIds.map(() => '?').join(',');
     const candidates = db.prepare(`
       SELECT DISTINCT m.id, m.played_at
       FROM matches m
       JOIN match_participants mp1 ON mp1.match_id = m.id
       JOIN match_participants mp2 ON mp2.match_id = m.id AND mp2.team != mp1.team
       WHERE m.game_id = ? AND m.id != ?
-        AND ((mp1.player_id IN (${inRed}) AND mp2.player_id IN (${inBlue}))
-          OR (mp1.player_id IN (${inBlue}) AND mp2.player_id IN (${inRed})))
+        AND mp1.player_id IN (${inIds}) AND mp2.player_id IN (${inIds})
       ORDER BY m.played_at DESC, m.id DESC LIMIT 20
-    `).all(gm.game_id, excludeMatchId, ...redIds, ...blueIds, ...redIds, ...blueIds) as
+    `).all(gm.game_id, excludeMatchId, ...allIds, ...allIds) as
       { id: number; played_at: string }[];
 
     for (const c of candidates) {
@@ -905,21 +906,34 @@ export function getGambleHistory(gambleMatchId: number): { form: GambleFormEntry
         FROM match_participants mp JOIN players p ON p.id = mp.player_id
         WHERE mp.match_id = ?
       `).all(c.id) as { team: number; player_id: number; score: number; name: string }[];
-      const redTeam = parts.find(x => redIds.includes(x.player_id))?.team;
-      const blueTeam = parts.find(x => blueIds.includes(x.player_id))?.team;
-      if (redTeam === undefined || blueTeam === undefined || redTeam === blueTeam) continue;
-      const redParts = parts.filter(x => x.team === redTeam);
-      const blueParts = parts.filter(x => x.team === blueTeam);
-      const redScore = Math.max(...redParts.map(x => x.score));
-      const blueScore = Math.max(...blueParts.map(x => x.score));
-      h2h.push({
-        played_at: c.played_at,
-        red_score: redScore,
-        blue_score: blueScore,
-        red_names: redParts.map(x => x.name),
-        blue_names: blueParts.map(x => x.name),
-        result: redScore > blueScore ? 'red' : redScore < blueScore ? 'blue' : 'draw',
-      });
+      const inPool = new Set(allIds);
+      const mine = parts.filter(x => inPool.has(x.player_id));
+      // Team scores within this match (per-team score, max over the team)
+      const teamScore = new Map<number, number>();
+      for (const x of parts) {
+        const cur = teamScore.get(x.team) ?? 0;
+        if (x.score > cur) teamScore.set(x.team, x.score);
+      }
+      const pairs: GambleH2HPair[] = [];
+      const seenPairs = new Set<string>();
+      for (let i = 0; i < mine.length; i++) {
+        for (let j = i + 1; j < mine.length; j++) {
+          if (mine[i].team === mine[j].team) continue; // same side in that match
+          const [a, b] = mine[i].player_id < mine[j].player_id ? [mine[i], mine[j]] : [mine[j], mine[i]];
+          const dupe = `${a.player_id}-${b.player_id}`;
+          if (seenPairs.has(dupe)) continue;
+          seenPairs.add(dupe);
+          pairs.push({
+            a_name: a.name,
+            b_name: b.name,
+            a_score: teamScore.get(a.team) ?? a.score,
+            b_score: teamScore.get(b.team) ?? b.score,
+          });
+        }
+      }
+      if (pairs.length > 0) {
+        h2h.push({ played_at: c.played_at, pairs });
+      }
     }
   }
 

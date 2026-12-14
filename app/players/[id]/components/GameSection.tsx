@@ -130,8 +130,8 @@ interface GameSectionProps {
   };
   playerId: number;
   recentMatches: RecentMatch[];
-  headToHeadData: Map<number, HeadToHeadOpponent[]>;
-  headToHeadLoading: Set<number>;
+  headToHeadData: Map<string, HeadToHeadOpponent[]>;
+  headToHeadLoading: Set<string>;
   allAchievements: AllAchievement[];
   defaultExpanded?: boolean;
   showHeader?: boolean;
@@ -161,6 +161,12 @@ export function GameSection({
   showHeader = true,
 }: GameSectionProps) {
   const { seasons, seasonView } = useSelectedGame();
+  // Same key the profile page's h2h cache uses: game + current URL scope
+  const scopeParams = seasonView === 'alltime'
+    ? '&scope=alltime'
+    : seasonView !== 'current'
+      ? `&season_id=${seasonView}`
+      : '';
   const totalGames = game.wins + game.losses + game.draws;
   const winRate = totalGames > 0 ? ((game.wins / totalGames) * 100).toFixed(1) : "0.0";
   const pointRatio = game.points_conceded > 0 ? game.points_scored / game.points_conceded : game.points_scored > 0 ? 999 : 0;
@@ -186,7 +192,7 @@ export function GameSection({
   const seasonUnlockedCount = game.achievements.reduce((sum, a) => sum + (a.season_count > 0 ? 1 : 0), 0);
   const categoryProgress = buildCategoryProgress(allAchievements, unlockedIds);
 
-  const rivalsOpponents = headToHeadData.get(game.game_id) || [];
+  const rivalsOpponents = headToHeadData.get(`${game.game_id}|${scopeParams || 'current'}`) || [];
 
   return (
     <div className={showHeader ? "bg-card rounded-2xl shadow-lg overflow-hidden" : ""}>
@@ -427,7 +433,7 @@ export function GameSection({
         gameName={game.game_name}
         playerId={playerId}
         opponents={rivalsOpponents}
-        isLoading={headToHeadLoading.has(game.game_id)}
+        isLoading={headToHeadLoading.has(`${game.game_id}|${scopeParams || 'current'}`)}
       />
 
       {/* Elo History Chart */}

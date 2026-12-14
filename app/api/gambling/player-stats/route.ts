@@ -120,7 +120,12 @@ export async function GET(request: NextRequest) {
       entry_net: number; fee_paid: number | null;
     }[];
 
-    const gambleRows: PlayerGamble[] = gambles.map(g => ({
+    const gambleRows: PlayerGamble[] = Array.from(
+      // The match_participants joins fan out one row per opposing participant on
+      // team gambles — collapse to one row per gamble (scores are per team so
+      // the dupes are identical).
+      new Map(gambles.map(g => [g.gamble_match_id, g])).values()
+    ).map(g => ({
       ...g,
       fee_paid: undefined,
       result:

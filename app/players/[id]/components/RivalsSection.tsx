@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { WinLossBar } from './WinLossBar';
 import { StreakBadge } from './StreakBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -58,6 +59,13 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
       })
     : null;
 
+  const router = useRouter();
+  // Card-level navigation as a div: these cards wrap a nested Link to the
+  // rival's profile, and <a> inside <a> was breaking hydration (the
+  // '<a> in <a>' console error) which intermittently deadened clicks.
+  const navigateToH2H = (oppId: number) =>
+    router.push(`/matches?player_ids=${playerId},${oppId}&game_id=${gameId}`);
+
   return (
     <div className="border-t border-gray-100">
       <div className="px-6 py-3 bg-gradient-to-r from-indigo-50 to-purple-50">
@@ -72,9 +80,9 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
       {(nemesis || bunny) && (
         <div className="px-6 py-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gradient-to-r from-indigo-50/50 to-purple-50/50">
           {nemesis && (
-            <Link
-              href={`/matches?player_ids=${playerId},${nemesis.opponent_id}&game_id=${gameId}`}
-              className="group bg-card rounded-xl border border-red-200 p-4 hover:shadow-lg hover:border-red-300 transition-all"
+            <div
+              onClick={() => navigateToH2H(nemesis.opponent_id)}
+              className="group cursor-pointer bg-card rounded-xl border border-red-200 p-4 hover:shadow-lg hover:border-red-300 transition-all"
             >
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-xl">🎯</span>
@@ -107,12 +115,12 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
                   <div className="text-xs text-gray-400">net skill</div>
                 </div>
               </div>
-            </Link>
+            </div>
           )}
           {bunny && (
-            <Link
-              href={`/matches?player_ids=${playerId},${bunny.opponent_id}&game_id=${gameId}`}
-              className="group bg-card rounded-xl border border-green-200 p-4 hover:shadow-lg hover:border-green-300 transition-all"
+            <div
+              onClick={() => navigateToH2H(bunny.opponent_id)}
+              className="group cursor-pointer bg-card rounded-xl border border-green-200 p-4 hover:shadow-lg hover:border-green-300 transition-all"
             >
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-xl">🐇</span>
@@ -145,7 +153,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
                   <div className="text-xs text-gray-400">net skill</div>
                 </div>
               </div>
-            </Link>
+            </div>
           )}
         </div>
       )}
