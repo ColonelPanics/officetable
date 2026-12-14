@@ -923,6 +923,56 @@ export function checkAchievements(context: AchievementContext): AchievementResul
     }
   }
 
+  // Ever present: play at least one game in every week of a season.
+  // Weeks are Monday-based calendar buckets. Requires the season to have a
+  // known end (i.e. the next season is queued): weeks after the match
+  // haven't happened yet, so it fires on the first match in the final week.
+  // shortcut: seasons with end_date NULL (no successor queued) are skipped,
+  // upgrade when a season-rollover hook can re-check closed seasons.
+  const everPresentSeason = db.prepare(
+    'SELECT start_date, end_date FROM seasons WHERE id = ?'
+  ).get(seasonId) as { start_date: string; end_date: string | null } | undefined;
+  if (everPresentSeason?.end_date) {
+    const weekOf = (date: string) => {
+      const days = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
+      return Math.floor((days + 3) / 7);
+    };
+    const seasonFirstWeek = weekOf(everPresentSeason.start_date.substring(0, 10));
+    // half-open [start, end): the last covered day is the one before end_date
+    const seasonLastWeek = weekOf(new Date(Date.parse(`${everPresentSeason.end_date.substring(0, 10)}T00:00:00Z`) - 1).toISOString().substring(0, 10));
+
+    for (const p of participants) {
+      const seasonPlayDates = db.prepare(`
+        SELECT DISTINCT DATE(m.played_at) as play_date
+        FROM match_participants mp
+        JOIN matches m ON mp.match_id = m.id
+        WHERE mp.player_id = ? AND m.game_id = ? AND m.id <= ? AND m.season_id = ?
+        ORDER BY play_date ASC
+      `).all(p.player_id, gameId, matchId, seasonId) as { play_date: string }[];
+
+      const coveredWeeks = new Set(seasonPlayDates.map(d => weekOf(d.play_date)));
+      let allWeeksCovered = true;
+      for (let w = seasonFirstWeek; w <= seasonLastWeek; w++) {
+        if (!coveredWeeks.has(w)) { allWeeksCovered = false; break; }
+      }
+      if (!allWeeksCovered) continue;
+
+      const existingEverPresent = db.prepare(`
+        SELECT COUNT(*) as count FROM player_achievements pa
+        JOIN achievements a ON pa.achievement_id = a.id
+        WHERE pa.player_id = ? AND pa.game_id = ? AND pa.season_id = ? AND a.name = 'ever_present'
+      `).get(p.player_id, gameId, seasonId) as { count: number };
+      if (existingEverPresent.count === 0) {
+        results.push({
+          achievementName: 'ever_present',
+          playerId: p.player_id,
+          matchId,
+          metadata: { weeks: seasonLastWeek - seasonFirstWeek + 1 }
+        });
+      }
+    }
+  }
+
   // ===== OPPONENT/HISTORY DETECTION =====
   //
   // Helper: the player's most recent matches (this match included, most

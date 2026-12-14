@@ -297,6 +297,7 @@ const seedAchievements = db.prepare(`
     ('festive_cheer', 'Play a game on 25th December', 'time_based', '🎄'),
     ('night_owl', 'Play a game between 0000 and 0300 hours', 'time_based', '🦉'),
     ('dedication', 'Play a game at least once every 60 days for a year', 'streak', '🔥'),
+    ('ever_present', 'Play a game in every week of a season', 'streak', '📅'),
     ('early_bird', 'Play and win the first game of the day', 'special', '🌅'),
     ('the_dominator', 'Defeat a player in 10 consecutive games', 'streak', '💪'),
     ('nothing_if_not_consistent', 'Finish 5 consecutive games with the same score', 'streak', '🎯'),
@@ -517,6 +518,7 @@ const updateAchievementIcons = db.prepare(`
     WHEN 'festive_cheer' THEN '🎄'
     WHEN 'night_owl' THEN '🦉'
     WHEN 'dedication' THEN '🔥'
+    WHEN 'ever_present' THEN '📅'
     WHEN 'early_bird' THEN '🌅'
     WHEN 'the_dominator' THEN '💪'
     WHEN 'nothing_if_not_consistent' THEN '🎯'
