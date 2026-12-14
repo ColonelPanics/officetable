@@ -875,15 +875,16 @@ export function checkAchievements(context: AchievementContext): AchievementResul
     }
   }
 
-  // Dedication: Play at least once every 60 days for a year
+  // Dedication (ALL-TIME): Play at least once every 60 days for a year —
+  // seasons are shorter than the span, so this can never be season-scoped.
   for (const p of participants) {
     const matchDates = db.prepare(`
       SELECT DISTINCT DATE(m.played_at) as play_date
       FROM match_participants mp
       JOIN matches m ON mp.match_id = m.id
-      WHERE mp.player_id = ? AND m.game_id = ? AND m.id <= ? AND m.season_id = ?
+      WHERE mp.player_id = ? AND m.game_id = ? AND m.id <= ?
       ORDER BY play_date ASC
-    `).all(p.player_id, gameId, matchId, seasonId) as { play_date: string }[];
+    `).all(p.player_id, gameId, matchId) as { play_date: string }[];
 
     if (matchDates.length > 0) {
       const dates = matchDates.map(d => new Date(d.play_date));
@@ -906,8 +907,8 @@ export function checkAchievements(context: AchievementContext): AchievementResul
           const existing = db.prepare(`
             SELECT COUNT(*) as count FROM player_achievements pa
             JOIN achievements a ON pa.achievement_id = a.id
-            WHERE pa.player_id = ? AND pa.game_id = ? AND pa.season_id = ? AND a.name = 'dedication'
-          `).get(p.player_id, gameId, seasonId) as { count: number };
+            WHERE pa.player_id = ? AND pa.game_id = ? AND a.name = 'dedication'
+          `).get(p.player_id, gameId) as { count: number };
 
           if (existing.count === 0) {
             results.push({
