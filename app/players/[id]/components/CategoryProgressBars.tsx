@@ -18,7 +18,7 @@ export function CategoryProgressBars({ categories, totalUnlocked, totalPossible 
   const totalPct = totalPossible > 0 ? Math.round((totalUnlocked / totalPossible) * 100) : 0;
 
   return (
-    <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border-t border-amber-100 px-6 py-4">
+    <div className="panel-head border-t-0 px-6 py-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className="text-lg">🏅</span>

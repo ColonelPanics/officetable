@@ -575,7 +575,7 @@ function MatchesPageContent() {
                           <div key={p.player_id} className="flex items-center justify-between gap-2">
                             <Link
                               href={`/players/${p.player_id}`}
-                              className={`flex items-center gap-2 min-w-0 font-medium hover:underline ${team0Result.result === "win" ? "text-white" : "text-gray-900 dark:text-gray-100"}`}
+                              className={`flex items-center gap-2 min-w-0 font-medium hover:underline "text-white"`}
                             >
                               <PlayerAvatar name={p.player_name} avatarUrl={p.avatar_url} size={28} roundedClass="rounded-lg" />
                               <span className="truncate">{p.player_name}</span>
@@ -628,7 +628,7 @@ function MatchesPageContent() {
                           <div key={p.player_id} className="flex items-center justify-between gap-2">
                             <Link
                               href={`/players/${p.player_id}`}
-                              className={`flex items-center gap-2 min-w-0 font-medium hover:underline ${team1Result.result === "win" ? "text-white" : "text-gray-900 dark:text-gray-100"}`}
+                              className={`flex items-center gap-2 min-w-0 font-medium hover:underline "text-white"`}
                             >
                               <PlayerAvatar name={p.player_name} avatarUrl={p.avatar_url} size={28} roundedClass="rounded-lg" />
                               <span className="truncate">{p.player_name}</span>
@@ -653,12 +653,12 @@ function MatchesPageContent() {
 
                 {/* Achievements */}
                 {match.achievements && match.achievements.length > 0 && (
-                  <div className="px-5 py-3 border-t border-[var(--line)] bg-[#1a1812]">
+                  <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--amber-strip)]">
                     <div className="flex flex-wrap gap-2">
                       {match.achievements.map((achievement, idx) => (
                         <span
                           key={idx}
-                          className="inline-flex items-center gap-1.5 text-xs bg-[#262115] text-amber-300 border border-[#5d4d25] rounded-full px-3 py-1.5"
+                          className="inline-flex items-center gap-1.5 text-xs bg-[var(--amber-chip)] text-[var(--amber-chip-fg)] border border-[var(--amber-line)] rounded-full px-3 py-1.5"
                           title={achievement.achievement_description}
                         >
                           <span className="text-base">{achievement.achievement_icon || '🏅'}</span>

@@ -538,7 +538,7 @@ export default function GamblingLobby() {
           )}
 
           {!me && (
-            <div className="rounded-lg border border-[#514426] bg-[#1a1812] text-amber-200 px-4 py-3 text-sm">
+            <div className="rounded-lg border border-[var(--gold-line)] bg-[var(--gold-card)] text-[var(--amber-strip-fg)] px-4 py-3 text-sm">
               🔐 <b>Log in</b> with your bank username + password to bet and challenge, and
               see your balance. No account yet? Register one on{' '}
               <Link href="/gambling/bank" className="font-semibold underline hover:no-underline">the bank page</Link>.
@@ -645,7 +645,7 @@ export default function GamblingLobby() {
             <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead>
-                <tr className="bg-[#10141b] border-b border-[var(--line)]">
+                <tr className="bg-[var(--surface)] border-b border-[var(--line)]">
                   {['Rank', 'Player', 'Net', 'Staked', 'Gambles / Bets', 'Balance'].map(heading => (
                     <th
                       key={heading}

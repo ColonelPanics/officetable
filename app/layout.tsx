@@ -1,44 +1,46 @@
 import type { Metadata } from "next";
-import { DM_Sans, Geist_Mono, Oswald } from "next/font/google";
 import "./globals.css";
 import { Providers } from "../components/Providers";
 import { Nav } from "../components/Nav";
-
-const dmSans = DM_Sans({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const oswald = Oswald({
-  variable: "--font-oswald",
-  weight: ["500", "600", "700"],
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Office Games Tracker",
   description: "Track office game results and rankings",
 };
 
+// Fonts load via plain <link> to Google Fonts (DM Sans + Oswald). next/font
+// went through Turbopack's font pipeline, which kept failing to resolve its
+// internal chunks in dev — plain links are robust and set the same CSS vars
+// in globals.css.
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${dmSans.variable} ${oswald.variable} ${geistMono.variable} dark h-full antialiased`}
-    >
+    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Geist+Mono:wght@400;600&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-full app-shell">
-        {/* The redesigned UI is dark-only — the class is set server-side so
-            there is no flash, and no color-mode toggle exists to fight it. */}
+        {/* Apply the saved color mode before first paint to avoid a flash.
+            The redesign's default look is dark; 'light' is a first-class mode. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              // saved mode wins; nothing saved (or 'system') follows the OS; no OS match → dark (redesign default)
+              "(function(){var m=null;try{m=localStorage.getItem('colorMode')}catch(e){}" +
+              "if(!m||m==='')m='dark';" +
+              "var os=window.matchMedia('(prefers-color-scheme: dark)').matches;" +
+              "var d=m==='dark'||(m==='system'&&os);" +
+              "if(d)document.documentElement.classList.add('dark')})();",
+          }}
+        />
         <Providers>
           <Nav />
           <main className="flex-1 pagemain bg-background">

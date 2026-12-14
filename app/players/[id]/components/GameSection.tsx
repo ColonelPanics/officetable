@@ -201,7 +201,7 @@ export function GameSection({
     <div className={showHeader ? "bg-card rounded-2xl shadow-lg overflow-hidden" : ""}>
       {/* Game header */}
       {showHeader && (
-      <div className="px-6 py-4 bg-gradient-to-r from-slate-100 to-slate-50 flex items-center justify-between">
+      <div className="px-6 py-4 panel-head flex items-center justify-between">
         <div className="flex items-center gap-3">
           {game.image_url ? (
             <img
@@ -222,7 +222,7 @@ export function GameSection({
           </span>
         </div>
         <div className="text-right">
-          <div className="text-2xl font-bold font-mono text-primary">{game.elo.toFixed(3)}</div>
+          <div className="stat-num text-primary">{game.elo.toFixed(3)}</div>
           <div className="text-xs text-gray-500">Rating</div>
         </div>
       </div>
@@ -231,17 +231,17 @@ export function GameSection({
 {tab === 'overview' && (
         <>
       {/* Stats Grid */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-px bg-gray-100">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-px bg-[var(--line)]">
         <div className="bg-card p-4 text-center">
-          <div className="text-2xl font-bold font-mono text-primary">{game.elo.toFixed(3)}</div>
+          <div className="stat-num text-primary">{game.elo.toFixed(3)}</div>
           <div className="text-xs text-gray-500 mt-1">Rating</div>
         </div>
         <div className="bg-card p-4 text-center">
-          <div className="text-2xl font-bold">{game.total_matches}</div>
+          <div className="stat-num text-2xl">{game.total_matches}</div>
           <div className="text-xs text-gray-500 mt-1">Matches</div>
         </div>
         <div className="bg-card p-4 text-center">
-          <div className="text-2xl font-bold">
+          <div className="stat-num text-2xl">
             <span className="text-green-600">{game.wins}</span>
             <span className="text-gray-300">/</span>
             <span className="text-red-600">{game.losses}</span>
@@ -251,11 +251,11 @@ export function GameSection({
           <div className="text-xs text-gray-500 mt-1">W/L/D</div>
         </div>
         <div className="bg-card p-4 text-center">
-          <div className="text-2xl font-bold">{winRate}%</div>
+          <div className="stat-num text-2xl">{winRate}%</div>
           <div className="text-xs text-gray-500 mt-1">Win Rate</div>
         </div>
         <div className="bg-card p-4 text-center">
-          <div className="text-2xl font-bold">
+          <div className="stat-num text-2xl">
             <span className="text-green-600">{game.points_scored}</span>
             <span className="text-gray-300">-</span>
             <span className="text-red-600">{game.points_conceded}</span>
@@ -271,11 +271,11 @@ export function GameSection({
       </div>
 
       {/* Records — values follow the global scope context (R3) */}
-      <div className="px-6 py-4 bg-gradient-to-r from-amber-50 to-orange-50 border-t border-amber-100">
+      <div className="px-6 py-4 panel-head border-t-0">
         <div className="flex items-center gap-2 mb-3">
           <span className="text-lg">🏆</span>
-          <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Records</span>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">{scopeTag}</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Records</span>
+          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--amber-chip)] text-[var(--amber-chip-fg)] font-semibold tracking-wide">{scopeTag}</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {/* Current form — the streak as of RIGHT NOW (W5/L2/D1, house convention) */}
@@ -348,16 +348,15 @@ export function GameSection({
 
       {/* Notable Matches */}
       {(game.records.biggest_gain || game.records.biggest_loss) && (
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
+        <div className="px-6 py-4 panel-sub">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-lg">⚡</span>
-            <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Notable Matches</span>
+            <span className="eyebrow">⚡ NOTABLE MATCHES</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {game.records.biggest_gain && (
-              <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-xl p-4">
+              <div className="bg-[var(--tile-gain)] border border-[var(--tile-gain-line)] rounded-xl p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-green-800">Biggest Gain</span>
+                  <span className="font-semibold text-[var(--tile-gain-fg)]">Biggest Gain</span>
                   <span className="font-mono text-lg font-bold text-green-600">+{game.records.biggest_gain.gain.toFixed(3)}</span>
                 </div>
                 <div className="text-sm text-gray-600">
@@ -384,9 +383,9 @@ export function GameSection({
               </div>
             )}
             {game.records.biggest_loss && (
-              <div className="bg-gradient-to-br from-red-50 to-rose-50 border border-red-200 rounded-xl p-4">
+              <div className="bg-[var(--tile-loss)] border border-[var(--tile-loss-line)] rounded-xl p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-red-800">Biggest Loss</span>
+                  <span className="font-semibold text-[var(--tile-loss-fg)]">Biggest Loss</span>
                   <span className="font-mono text-lg font-bold text-red-600">{game.records.biggest_loss.loss.toFixed(3)}</span>
                 </div>
                 <div className="text-sm text-gray-600">

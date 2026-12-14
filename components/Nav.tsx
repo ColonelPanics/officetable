@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useGames } from '../lib/contexts/GameContext';
 import { isScopedSeasonPath } from '../lib/contexts/GameContext';
-import { useTheme } from '../lib/contexts/ThemeContext';
+import { useTheme, type ColorMode } from '../lib/contexts/ThemeContext';
 import { LiveChip } from './LiveChip';
 import { Icon, type IconName } from './icons';
 
@@ -55,13 +55,19 @@ export function Nav() {
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { settings } = useTheme();
+  const { settings, colorMode, setColorMode } = useTheme();
   // Casino is not a game — exactly one of {game, casino} is highlighted at a time.
   const onCasino = pathname?.startsWith('/gambling') ?? false;
   // Pages where season scope actually changes the data on screen
   const seasonScopedHere = pathname !== null && isScopedSeasonPath(pathname);
 
   useEffect(() => { setMounted(true); }, []);
+
+  // Light / dark / system — the redesign's dark look is the default
+  const nextMode: Record<ColorMode, ColorMode> = { dark: 'light', light: 'system', system: 'dark' };
+  const modeIcon: Record<ColorMode, IconName> = { dark: 'moon', light: 'sun', system: 'monitor' };
+  const modeLabel: Record<ColorMode, string> = { dark: 'Dark theme', light: 'Light theme', system: 'System theme' };
+  const currentMode: ColorMode = mounted ? colorMode : 'dark';
 
   const closeMenus = () => { setShowGameMenu(false); setShowSeasonMenu(false); };
 
@@ -218,6 +224,10 @@ export function Nav() {
         </nav>
 
         <div className="side-bottom">
+          <button onClick={() => setColorMode(nextMode[currentMode])} title={modeLabel[currentMode]}>
+            <Icon name={modeIcon[currentMode]} />
+            <span>{modeLabel[currentMode]}</span>
+          </button>
           <Link href="/settings" className={pathname === '/settings' ? 'active' : ''}>
             <Icon name="settings" />
             <span>Settings</span>

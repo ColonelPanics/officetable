@@ -54,7 +54,7 @@ export function InfoTip({
       {open && (
         <span
           role="tooltip"
-          className={`absolute bottom-[calc(100%+8px)] z-50 w-64 p-3 rounded border border-[var(--line)] bg-[#202632] text-xs leading-relaxed text-[color:var(--ink)] font-normal tracking-normal shadow-[0_12px_30px_#000a] ${
+          className={`absolute bottom-[calc(100%+8px)] z-50 w-64 p-3 rounded border border-[var(--line)] bg-[var(--menu)] text-xs leading-relaxed text-[color:var(--ink)] font-normal tracking-normal shadow-[0_12px_30px_#000a] ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

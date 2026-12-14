@@ -28,7 +28,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
 }) {
   if (isLoading) {
     return (
-      <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
+      <div className="px-6 py-4 panel-head border-t-0">
         <div className="flex items-center gap-2 mb-3">
           <span className="text-lg">⚔️</span>
           <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Rivals</span>
@@ -68,7 +68,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
 
   return (
     <div className="border-t border-gray-100">
-      <div className="px-6 py-3 bg-gradient-to-r from-indigo-50 to-purple-50">
+      <div className="px-6 py-3 panel-sub">
         <div className="flex items-center gap-2">
           <span className="text-lg">⚔️</span>
           <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Rivals</span>
@@ -78,7 +78,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
 
       {/* Nemesis & Bunny highlights */}
       {(nemesis || bunny) && (
-        <div className="px-6 py-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gradient-to-r from-indigo-50/50 to-purple-50/50">
+        <div className="px-6 py-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {nemesis && (
             <div
               onClick={() => navigateToH2H(nemesis.opponent_id)}
@@ -92,7 +92,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
                 <div>
                   <Link
                     href={`/players/${nemesis.opponent_id}`}
-                    className="font-bold text-gray-900 group-hover:text-red-600 transition-colors"
+                    className="font-bold text-[color:var(--ink)] group-hover:text-red-600 transition-colors"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {nemesis.opponent_name}
@@ -130,7 +130,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
                 <div>
                   <Link
                     href={`/players/${bunny.opponent_id}`}
-                    className="font-bold text-gray-900 group-hover:text-green-600 transition-colors"
+                    className="font-bold text-[color:var(--ink)] group-hover:text-green-600 transition-colors"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {bunny.opponent_name}
@@ -184,7 +184,7 @@ export function RivalsSection({ gameId, gameName, playerId, opponents, isLoading
                     size={32}
                   />
                   <div>
-                    <div className="font-semibold text-gray-900 text-sm group-hover:text-primary transition-colors">
+                    <div className="font-semibold text-sm group-hover:text-primary transition-colors">
                       {opp.opponent_name}
                     </div>
                     <div className="text-xs text-gray-400">{lastPlayedText}</div>

@@ -160,7 +160,7 @@ export function AchievementChecklist({ allAchievements, unlockedIds, unlockedDet
   ];
 
   return (
-    <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/30">
+    <div className="px-6 py-4 panel-sub">
       <div className="flex items-center gap-2 mb-4">
         <span className="text-lg">📋</span>
         <span className="text-sm font-semibold text-gray-700 uppercase tracking-wide">All Achievements</span>

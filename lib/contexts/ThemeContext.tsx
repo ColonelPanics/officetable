@@ -87,14 +87,14 @@ function getSystemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-  // Redesign is dark-only: the resolved theme is always dark no matter what
-  // mode a browser saved earlier, so an old 'light' preference can't flash
-  // the retired light theme.
+  /** Resolve a color mode to a concrete theme and toggle the `.dark` class on <html>. */
   function applyColorMode(mode: ColorMode): 'light' | 'dark' {
+    const resolved: 'light' | 'dark' =
+      mode === 'light' || (mode === 'system' && !getSystemPrefersDark()) ? 'light' : 'dark';
     if (typeof document !== 'undefined') {
-      document.documentElement.classList.add('dark');
+      document.documentElement.classList.toggle('dark', resolved === 'dark');
     }
-    return 'dark';
+    return resolved;
   }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
@@ -103,14 +103,15 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   // The inline no-flash script in the root layout has already applied the
   // correct class by the time we hydrate, so mirror its decision here.
   const [colorMode, setColorModeState] = useState<ColorMode>(() => {
-    if (typeof window === 'undefined') return 'system';
+    if (typeof window === 'undefined') return 'dark';
     if (document.documentElement.classList.contains('dark')) {
       try {
         const stored = window.localStorage.getItem(COLOR_MODE_KEY);
         if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
       } catch {}
+      return 'dark'; // redesign default when nothing is saved
     }
-    return 'system';
+    return 'light';
   });
   const [systemDark, setSystemDark] = useState(false);
   // The inline no-flash script in the root layout has already applied the

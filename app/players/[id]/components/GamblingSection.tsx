@@ -85,13 +85,13 @@ export function GamblingSection({ playerId }: { playerId: number }) {
       {/* Clickable header, matching the per-game accordion styling */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full px-6 py-4 bg-gradient-to-r from-amber-100 to-orange-50 hover:from-amber-150 hover:to-orange-100 transition-colors flex items-center justify-between"
+        className="w-full px-6 py-4 panel-head flex items-center justify-between"
       >
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-sm">
+          <div className="w-8 h-8 rounded-lg bg-[var(--gold-card)] border border-[var(--gold-line)] grid place-items-center text-sm">
             🎲
           </div>
-          <h2 className="text-xl font-bold text-gray-900">Gambling</h2>
+          <h2 className="text-xl panel-gambling-title">Gambling</h2>
           {summary && (
             <span className={`text-sm font-semibold ${summary.net > 0 ? 'text-green-600' : summary.net < 0 ? 'text-red-500' : 'text-gray-400'}`}>
               {summary.net > 0 ? '+' : ''}{summary.net.toLocaleString()} moose bucks
@@ -117,28 +117,26 @@ export function GamblingSection({ playerId }: { playerId: number }) {
           ) : (
             <>
               {/* Stat cards — same casino style as the lobby leaderboard */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-4 text-white shadow">
-                  <div className="text-xs font-medium text-slate-200 uppercase tracking-wide mb-1">Balance</div>
-                  <div className="text-2xl font-bold">{summary.balance.toLocaleString()}</div>
+              <div className="stat-row" style={{ gridTemplateColumns: 'repeat(4, minmax(0,1fr))' }}>
+                <div className="stat-card">
+                  <small>BALANCE</small>
+                  <b>{summary.balance.toLocaleString()}</b>
                 </div>
-                <div className={`rounded-xl p-4 text-white shadow bg-gradient-to-br ${
-                  summary.net >= 0 ? 'from-emerald-600 to-emerald-700' : 'from-rose-600 to-red-700'
-                }`}>
-                  <div className="text-xs font-medium text-white/80 uppercase tracking-wide mb-1">Net</div>
-                  <div className="text-2xl font-bold">{summary.net > 0 ? '+' : ''}{summary.net.toLocaleString()}</div>
+                <div className="stat-card">
+                  <small>NET</small>
+                  <b className={summary.net >= 0 ? "up" : "down"}>
+                    {summary.net > 0 ? '+' : ''}{summary.net.toLocaleString()}
+                  </b>
                 </div>
-                <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-4 text-white shadow">
-                  <div className="text-xs font-medium text-white/80 uppercase tracking-wide mb-1">Staked</div>
-                  <div className="text-2xl font-bold">{summary.wagered.toLocaleString()}</div>
-                  <div className="text-[11px] text-white/80">{summary.bets_won} bets won · {summary.bets_lost} lost</div>
+                <div className="stat-card">
+                  <small>STAKED</small>
+                  <b>{summary.wagered.toLocaleString()}</b>
+                  <span>{summary.bets_won} bets won · {summary.bets_lost} lost</span>
                 </div>
-                <div className="bg-gradient-to-br from-amber-400 to-orange-500 rounded-xl p-4 text-white shadow">
-                  <div className="text-xs font-medium text-white/80 uppercase tracking-wide mb-1">Gambles</div>
-                  <div className="text-2xl font-bold">{summary.gambles_played.toLocaleString()}</div>
-                  <div className="text-[11px] text-white/80">
-                    {summary.gambles_won}W · {summary.gambles_lost}L · {summary.gambles_drawn}D
-                  </div>
+                <div className="stat-card">
+                  <small>GAMBLES</small>
+                  <b>{summary.gambles_played.toLocaleString()}</b>
+                  <span>{summary.gambles_won}W · {summary.gambles_lost}L · {summary.gambles_drawn}D</span>
                 </div>
               </div>
 
