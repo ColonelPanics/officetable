@@ -135,6 +135,8 @@ interface GameSectionProps {
   allAchievements: AllAchievement[];
   defaultExpanded?: boolean;
   showHeader?: boolean;
+  /** Which slice of the profile to render (redesign tabs). */
+  tab?: 'overview' | 'achievements' | 'matches';
 }
 
 function formatDate(dateStr: string) {
@@ -159,6 +161,7 @@ export function GameSection({
   allAchievements,
   defaultExpanded = true,
   showHeader = true,
+  tab = 'overview',
 }: GameSectionProps) {
   const { seasons, seasonView } = useSelectedGame();
   // Same key the profile page's h2h cache uses: game + current URL scope
@@ -225,6 +228,8 @@ export function GameSection({
       </div>
       )}
 
+{tab === 'overview' && (
+        <>
       {/* Stats Grid */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-px bg-gray-100">
         <div className="bg-card p-4 text-center">
@@ -411,6 +416,28 @@ export function GameSection({
         </div>
       )}
 
+      {/* Head to Head - Rivals Section */}
+      <RivalsSection
+        gameId={game.game_id}
+        gameName={game.game_name}
+        playerId={playerId}
+        opponents={rivalsOpponents}
+        isLoading={headToHeadLoading.has(`${game.game_id}|${scopeParams || 'current'}`)}
+      />
+
+      {/* Elo History Chart */}
+      <EloChart eloHistory={game.elo_history} />
+
+        </>
+      )}
+{tab === 'achievements' && (
+        <div>
+          <div className="profile-tab-heading px-1 pt-4">
+            <div>
+              <span className="eyebrow">{unlockedIds.size} OF {allAchievements.length} UNLOCKED</span>
+              <h2>The trophy cabinet</h2>
+            </div>
+          </div>
       {/* Category Progress Bars */}
       <CategoryProgressBars
         categories={categoryProgress}
@@ -427,20 +454,20 @@ export function GameSection({
         milestoneProgress={game.milestone_progress}
       />
 
-      {/* Head to Head - Rivals Section */}
-      <RivalsSection
-        gameId={game.game_id}
-        gameName={game.game_name}
-        playerId={playerId}
-        opponents={rivalsOpponents}
-        isLoading={headToHeadLoading.has(`${game.game_id}|${scopeParams || 'current'}`)}
-      />
-
-      {/* Elo History Chart */}
-      <EloChart eloHistory={game.elo_history} />
-
-      {/* Recent matches */}
-      <RecentMatches matches={recentMatches} />
+        </div>
+      )}
+{tab === 'matches' && (
+        <div>
+          <div className="profile-tab-heading px-1 pt-4">
+            <div>
+              <span className="eyebrow">{formatGameName(game.game_name).toUpperCase()}</span>
+              <h2>Match log</h2>
+            </div>
+            <span className="history-record">{game.wins} WINS · {game.losses} LOSSES{game.draws > 0 ? ` · ${game.draws} DRAWS` : ''}</span>
+          </div>
+          <RecentMatches matches={recentMatches} limit={99999} />
+        </div>
+      )}
     </div>
   );
 }

@@ -246,7 +246,7 @@ function NewMatchContent() {
         <div className="grid grid-cols-2 gap-6">
           {/* Team 1 — red side everywhere (matches the gamble/bookie sides
               and the live scorer; teams[0] = red) */}
-          <div className="bg-gradient-to-br from-red-500 to-red-600 rounded-xl p-5 text-white">
+          <div className="result-zone red-win min-h-[110px]">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold">Team 1</h2>
               <span className="text-3xl font-bold">{team1Score}</span>
@@ -286,7 +286,7 @@ function NewMatchContent() {
           </div>
 
           {/* Team 2 — blue side */}
-          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-5 text-white">
+          <div className="result-zone blue-win min-h-[110px]">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold">Team 2</h2>
               <span className="text-3xl font-bold">{team2Score}</span>

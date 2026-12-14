@@ -450,7 +450,7 @@ function LiveMatchContent() {
             const isTeam1 = teamNum === 1;
             const selected = isTeam1 ? team1Players : team2Players;
             return (
-              <div key={teamNum} className={`rounded-xl p-4 text-white ${isTeam1 ? 'bg-gradient-to-br from-red-500 to-red-600' : 'bg-gradient-to-br from-blue-500 to-blue-600'}`}>
+              <div key={teamNum} className={`result-zone ${isTeam1 ? 'red-win' : 'blue-win'} min-h-[120px]`}>
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="font-bold">{isTeam1 ? 'Team 1' : 'Team 2'}</h2>
                   <span className="text-sm text-white/80">{selected.length > 0 ? `${selected.length} player${selected.length > 1 ? 's' : ''}` : 'Tap below'}</span>

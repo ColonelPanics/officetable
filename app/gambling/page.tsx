@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMe } from '@/lib/contexts/MeContext';
 import { betsClosingSoon, formatBetsCountdown } from '@/lib/betsClock';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { InfoTip } from '@/components/InfoTip';
 import { Icon } from '@/components/icons';
 import { MoneyChart } from '@/components/MoneyChart';
 import type { Challenge, ChallengeSlot } from '@/lib/types';
@@ -261,7 +262,10 @@ export default function GamblingLobby() {
                   ))}
                 </div>
                 <div className="market-foot">
-                  <span>{m.special_rules ? `📜 ${m.special_rules}` : 'Entries split 25/25 by score and winner after the 10% house fee — bet against the crowd to build the pot.'}</span>
+                  {m.special_rules && (
+                    <span className="flex items-center gap-1.5">📜 Rules <InfoTip align="right">{m.special_rules}</InfoTip></span>
+                  )}
+                  <span className="flex items-center gap-1.5">Payouts <InfoTip>Entries are split 25% by score and 25% to the winner after a 10% house fee. The bet pot pays 25% to the winner and 25% by score — bet against the crowd to build the pot. Max payout is the two pots (bet pool + house bank) minus 1.</InfoTip></span>
                   <span className="m-open">OPEN BOOK <Icon name="chevron" size={14} /></span>
                 </div>
               </Link>

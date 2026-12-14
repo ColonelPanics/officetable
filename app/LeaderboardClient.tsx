@@ -210,7 +210,22 @@ function LeaderboardEmptyState({
   );
 }
 
-/** Local game formatter (nav has one; the banner needs it too). */
+interface LatestMatch {
+  id: number;
+  played_at: string;
+  game_name: string;
+  participants: { player_name: string; team: number; score: number }[];
+}
+
+/** "2h ago"-style relative age for the latest-result card. */
+function relTime(iso: string): string {
+  const secs = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (isNaN(secs) || secs < 0) return 'just now';
+  if (secs < 3600) return `${Math.max(1, Math.floor(secs / 60))}m ago`;
+  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+  return `${Math.floor(secs / 86400)}d ago`;
+}
+
 function gameName(name: string): string {
   return name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
@@ -242,6 +257,8 @@ export default function LeaderboardClient({
   const renderedScopeRef = useRef(initialScopeKey);
   const [showRetired, setShowRetired] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
+  // Front card of the quick row: the newest result in the viewed scope.
+  const [latest, setLatest] = useState<LatestMatch | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[]>([]);
   // Season scope is global (GameContext); the leaderboard renders it, it does
   // not own it. `seasons` here only feeds the banner + countdown refresh.
@@ -280,6 +297,12 @@ export default function LeaderboardClient({
       : seasonView !== 'current'
         ? `&season_id=${seasonView}`
         : '';
+
+    fetch(`/api/matches?limit=1&game_id=${selectedGameId}${scopeParams}`)
+      .then(res => res.json())
+      .then(d => setLatest(d.matches?.[0] ?? null))
+      .catch(() => setLatest(null));
+
     const scopeKey = `${selectedGameId}:${typeof seasonView === 'number' ? `season:${seasonView}` : seasonView}`;
 
     async function fetchData() {
@@ -389,12 +412,33 @@ export default function LeaderboardClient({
           <span><small>LIVE SCORER</small><span className="cta-title">Record live</span></span>
           <Icon name="chevron" />
         </Link>
-        <Link className="recent-card" href="/matches">
-          <span className="live-chip"><i /> FULL RECORD</span>
-          <span className="card-title">Match history</span>
-          <span className="watch">
-            {gameStats ? `${gameStats.total_matches.toLocaleString()} results` : 'Browse'} <Icon name="chevron" size={14} />
-          </span>
+        <Link
+          className="recent-card"
+          href={latest ? `/matches/${latest.id}` : '/matches'}
+        >
+          {latest ? (() => {
+            const teamOf = (t: number) => latest.participants.filter(p => p.team === t);
+            const red = teamOf(0);
+            const blue = teamOf(1);
+            const names = (ps: typeof red) => ps.map(p => p.player_name).join(' & ');
+            return (
+              <>
+                <span className="live-chip"><i /> LATEST RESULT · {relTime(latest.played_at).toUpperCase()}</span>
+                <span className="team-name">{names(red)} <b>{red[0]?.score ?? 0}</b></span>
+                <span className="versus">—</span>
+                <span className="team-name"><b>{blue[0]?.score ?? 0}</b> {names(blue)}</span>
+                <span className="watch">View <Icon name="chevron" size={14} /></span>
+              </>
+            );
+          })() : (
+            <>
+              <span className="live-chip"><i /> FULL RECORD</span>
+              <span className="card-title">Match history</span>
+              <span className="watch">
+                {gameStats ? `${gameStats.total_matches.toLocaleString()} results` : 'Browse'} <Icon name="chevron" size={14} />
+              </span>
+            </>
+          )}
         </Link>
         <Link className="daily-card" href="/ladder-history">
           <span className="eyebrow">TIME MACHINE</span>

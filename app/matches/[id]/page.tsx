@@ -438,35 +438,39 @@ export default function MatchDetailsPage() {
         <div className="grid grid-cols-2">
           {/* Team 1 — red side: teams[0] = red everywhere (bookie sides,
               live scorer, recorder); result shows in the pill, not the colour */}
-          <div className="p-6 bg-gradient-to-br from-red-500 to-red-600">
+          <div className="p-6 result-zone red-win">
             <div className="text-center mb-4">
-              <div className="text-sm font-semibold uppercase tracking-wide mb-1 text-white/85">
-                Team 1
+              <div className="zone-head">
+                Red side
               </div>
-              <div className="text-6xl font-bold text-white">
+              <div className="zone-score" style={{ fontSize: "clamp(60px, 9vw, 96px)" }}>
                 {team1Result.score}
               </div>
-              <div className="mt-2 inline-block px-3 py-1 rounded-full text-sm font-bold bg-card/20 text-white">
-                {team1Result.result === 'win' ? '🏆 Winner' : team1Result.result === 'loss' ? 'Defeat' : '🤝 Draw'}
+              <div className={`mt-2 inline-block px-3 py-1 rounded-full text-[9px] font-bold tracking-[.1em] ${
+                team1Result.result === 'win' ? 'gold-chip border border-[#80672b]' : 'result-zone-idle-chip'
+              }`}>
+                {team1Result.result === 'win' ? '🏆 WINNER' : team1Result.result === 'loss' ? 'DEFEAT' : '🤝 DRAW'}
               </div>
             </div>
           </div>
 
           {/* VS Divider */}
           <div className="relative">
-            <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-transparent via-gray-300 to-transparent -translate-x-0.5" />
+            <div className="absolute left-0 top-0 bottom-0 w-px bg-[var(--line)] -translate-x-0.5" />
 
             {/* Team 2 — blue side */}
-            <div className="p-6 bg-gradient-to-br from-blue-500 to-blue-600">
+            <div className="p-6 result-zone blue-win">
               <div className="text-center mb-4">
-                <div className="text-sm font-semibold uppercase tracking-wide mb-1 text-white/85">
-                  Team 2
+                <div className="zone-head">
+                  Blue side
                 </div>
-                <div className="text-6xl font-bold text-white">
+                <div className="zone-score" style={{ fontSize: "clamp(60px, 9vw, 96px)" }}>
                   {team2Result.score}
                 </div>
-                <div className="mt-2 inline-block px-3 py-1 rounded-full text-sm font-bold bg-card/20 text-white">
-                  {team2Result.result === 'win' ? '🏆 Winner' : team2Result.result === 'loss' ? 'Defeat' : '🤝 Draw'}
+                <div className={`mt-2 inline-block px-3 py-1 rounded-full text-[9px] font-bold tracking-[.1em] ${
+                  team2Result.result === 'win' ? 'gold-chip border border-[#80672b]' : 'result-zone-idle-chip'
+                }`}>
+                  {team2Result.result === 'win' ? '🏆 WINNER' : team2Result.result === 'loss' ? 'DEFEAT' : '🤝 DRAW'}
                 </div>
               </div>
             </div>

@@ -351,7 +351,11 @@ function MatchesPageContent() {
     <div>
       {/* Wraps on phones — season picker + action row otherwise overflow */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
-        <h1 className="text-3xl font-bold">Match History</h1>
+        <div>
+          {/* The viewed game + season come from the sidebar scope */}
+          <div className="eyebrow mb-1">FULL RECORD · {seasonView === 'alltime' ? 'ALL TIME' : seasonView !== 'current' ? 'PAST SEASON' : 'CURRENT SEASON'}</div>
+          <h1 className="text-3xl font-bold">Match history</h1>
+        </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Season scope lives in the top-bar context bar now */}
           <Link
@@ -389,7 +393,7 @@ function MatchesPageContent() {
         </div>
 
         {showFilters && (
-          <div className="bg-card rounded-xl shadow-lg p-5 space-y-5">
+          <div className="board-panel p-5 space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">Date From</label>
@@ -547,17 +551,13 @@ function MatchesPageContent() {
                   <div className="flex items-center justify-between gap-4">
                     {/* Team 1 — red side everywhere (bookie sides, recorder);
                         winner at full colour, losing side faded */}
-                    <div className={`flex-1 rounded-xl p-4 ${
-                      team0Result.result === "win"
-                        ? "bg-gradient-to-br from-red-500 to-red-600 text-white"
-                        : "bg-gradient-to-br from-red-200 to-red-300 text-gray-800 dark:from-red-900/60 dark:to-red-800/60 dark:text-gray-200"
+                    <div className={`flex-1 result-zone ${
+                      team0Result.result === "win" ? "red-win" : "red-idle"
                     }`}>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className={`text-xs font-semibold uppercase tracking-wide ${
-                          team0Result.result === "win" ? "text-white/90" : "text-gray-500 dark:text-gray-400"
-                        }`}>
-                          {team0Result.result === "win" ? "🏆 Winner" : "Team 1"}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className={`zone-head ${team0Result.result === "win" ? "gold-chip" : ""}`}>
+                          {team0Result.result === "win" ? "🏆 WINNER · RED SIDE" : "RED SIDE"}
+                        </div>
                         {isEditing ? (
                           <input
                             type="number"
@@ -567,7 +567,7 @@ function MatchesPageContent() {
                             className="w-16 px-2 py-1 text-2xl font-bold text-center border border-gray-300 rounded text-gray-900"
                           />
                         ) : (
-                          <span className="text-4xl font-bold">{team0Result.score}</span>
+                          <span className="zone-score">{team0Result.score}</span>
                         )}
                       </div>
                       <div className="space-y-2">
@@ -598,23 +598,19 @@ function MatchesPageContent() {
 
                     {/* VS */}
                     <div className="flex-shrink-0 flex flex-col items-center">
-                      <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-bold text-sm">
+                      <div className="w-10 h-10 rounded-full bg-[#2c3442] flex items-center justify-center text-[#9298a5] font-bold text-xs">
                         VS
                       </div>
                     </div>
 
                     {/* Team 2 — blue side, winner full colour / loser faded */}
-                    <div className={`flex-1 rounded-xl p-4 ${
-                      team1Result.result === "win"
-                        ? "bg-gradient-to-br from-blue-500 to-blue-600 text-white"
-                        : "bg-gradient-to-br from-blue-200 to-blue-300 text-gray-800 dark:from-blue-900/60 dark:to-blue-800/60 dark:text-gray-200"
+                    <div className={`flex-1 result-zone ${
+                      team1Result.result === "win" ? "blue-win" : "blue-idle"
                     }`}>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className={`text-xs font-semibold uppercase tracking-wide ${
-                          team1Result.result === "win" ? "text-white/90" : "text-gray-500 dark:text-gray-400"
-                        }`}>
-                          {team1Result.result === "win" ? "🏆 Winner" : "Team 2"}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className={`zone-head ${team1Result.result === "win" ? "gold-chip" : ""}`}>
+                          {team1Result.result === "win" ? "🏆 WINNER · BLUE SIDE" : "BLUE SIDE"}
+                        </div>
                         {isEditing ? (
                           <input
                             type="number"
@@ -624,7 +620,7 @@ function MatchesPageContent() {
                             className="w-16 px-2 py-1 text-2xl font-bold text-center border border-gray-300 rounded text-gray-900"
                           />
                         ) : (
-                          <span className="text-4xl font-bold">{team1Result.score}</span>
+                          <span className="zone-score">{team1Result.score}</span>
                         )}
                       </div>
                       <div className="space-y-2">
@@ -657,12 +653,12 @@ function MatchesPageContent() {
 
                 {/* Achievements */}
                 {match.achievements && match.achievements.length > 0 && (
-                  <div className="px-5 py-3 bg-gradient-to-r from-amber-50 to-yellow-50 border-t border-amber-200">
+                  <div className="px-5 py-3 border-t border-[var(--line)] bg-[#1a1812]">
                     <div className="flex flex-wrap gap-2">
                       {match.achievements.map((achievement, idx) => (
                         <span
                           key={idx}
-                          className="inline-flex items-center gap-1.5 text-xs bg-card text-amber-900 border border-amber-200 rounded-full px-3 py-1.5 shadow-sm hover:shadow transition-shadow"
+                          className="inline-flex items-center gap-1.5 text-xs bg-[#262115] text-amber-300 border border-[#5d4d25] rounded-full px-3 py-1.5"
                           title={achievement.achievement_description}
                         >
                           <span className="text-base">{achievement.achievement_icon || '🏅'}</span>
@@ -676,7 +672,7 @@ function MatchesPageContent() {
 
                 {/* Edit Controls */}
                 {isEditing && (
-                  <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex gap-3">
+                  <div className="px-5 py-4 bg-[#10141b] border-t border-[var(--line)] flex gap-3">
                     <button
                       onClick={() => saveEdit(match)}
                       disabled={saving}
@@ -708,7 +704,7 @@ function MatchesPageContent() {
 
       {/* Pagination */}
       {totalMatches > 0 && (
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 bg-card rounded-xl shadow-lg p-5">
+        <div className="mt-8 board-panel p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="text-sm text-gray-600">
             Showing <span className="font-semibold text-gray-900">{((page - 1) * limit) + 1}</span>
             {' '}-{' '}

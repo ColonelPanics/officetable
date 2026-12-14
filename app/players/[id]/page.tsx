@@ -160,6 +160,8 @@ export default function PlayerProfilePage() {
   const params = useParams();
   const router = useRouter();
   const playerId = params.id as string;
+  // Redesign profile tabs: overview / achievements / matches
+  const [tab, setTab] = useState<'overview' | 'achievements' | 'matches'>('overview');
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -178,6 +180,30 @@ export default function PlayerProfilePage() {
   const [headToHeadData, setHeadToHeadData] = useState<Map<string, HeadToHeadOpponent[]>>(new Map());
   const [headToHeadLoading, setHeadToHeadLoading] = useState<Set<string>>(new Set());
   const [expandedGames, setExpandedGames] = useState<Set<number>>(new Set());
+  // Hero + summary strip extras: rank in the viewed game and the gambling P&L
+  const [rank, setRank] = useState<number | null>(null);
+  const [gamblerSummary, setGamblerSummary] = useState<{ balance: number; net: number } | null>(null);
+
+  // Rank = position in the viewed game's leaderboard (client-side lookup —
+  // the same payload the leaderboard page uses).
+  useEffect(() => {
+    if (selectedGameId === null) return setRank(null);
+    fetch(`/api/leaderboard?game_id=${selectedGameId}${scopeParams}`)
+      .then(res => res.json())
+      .then((board: { player_id: number }[]) => {
+        const idx = board.findIndex(e => e.player_id === Number(playerId));
+        setRank(idx >= 0 ? idx + 1 : null);
+      })
+      .catch(() => setRank(null));
+  }, [playerId, selectedGameId, seasonView]);
+
+  // Moose bucks net (public per-player gambling summary)
+  useEffect(() => {
+    fetch(`/api/gambling/player-stats?player_id=${playerId}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(d => setGamblerSummary(d?.summary ?? null))
+      .catch(() => setGamblerSummary(null));
+  }, [playerId]);
 
   useEffect(() => {
     fetch(`/api/player-stats?player_id=${playerId}${scopeParams}`)
@@ -305,9 +331,19 @@ export default function PlayerProfilePage() {
         Back to Players
       </Link>
 
-      {/* Player Header with Achievement Ring */}
+      {/* Player header — redesign profile hero */}
       <PlayerHeader
         player={stats.player}
+        rank={rank}
+        rating={selectedGameId !== null ? stats.gameStats.find(g => g.game_id === selectedGameId)?.elo ?? null : null}
+        contextLabel={
+          selectedGameId !== null && stats.gameStats.length > 0
+            ? `${(() => {
+                const g = stats.gameStats.find(x => x.game_id === selectedGameId);
+                return g ? g.game_name.charAt(0).toUpperCase() + g.game_name.slice(1).replace("-", " ") : "";
+              })()}`
+            : "Office games"
+        }
         achievementUnlocked={headerUnlocked}
         achievementTotal={achievementTotal}
         onStatusChange={(newStatus) => {
@@ -318,12 +354,78 @@ export default function PlayerProfilePage() {
         }}
       />
 
+      {/* Redesign profile summary strip (viewed game + gambling net) */}
+      {selectedGameId !== null && stats.gameStats.filter(g => g.game_id === selectedGameId).map((game) => {
+        const totalGames = game.wins + game.losses + game.draws;
+        const winRate = totalGames > 0 ? Math.round((game.wins / totalGames) * 100) : 0;
+        const form = (matchesByGame[game.game_id] || []).slice(0, 5);
+        const diff = game.points_scored - game.points_conceded;
+        return (
+          <section className="profile-summary mb-6" key={game.game_id}>
+            <div>
+              <span>RECORD</span>
+              <strong>{game.wins}–{game.losses}{game.draws > 0 ? `–${game.draws}` : ""}</strong>
+              <small>{winRate}% WIN RATE · {totalGames} MATCHES</small>
+            </div>
+            <div>
+              <span>CURRENT FORM</span>
+              {form.length > 0 ? (
+                <strong className="form-run">
+                  {form.map(m => (
+                    <i key={m.id} className={m.result === "win" ? "" : m.result === "loss" ? "lost" : "drew"}>
+                      {m.result === "win" ? "W" : m.result === "loss" ? "L" : "D"}
+                    </i>
+                  ))}
+                </strong>
+              ) : (
+                <strong>—</strong>
+              )}
+              <small>{game.current_streak ? `${game.current_streak} STREAK` : "NO MATCHES YET"}</small>
+            </div>
+            <div>
+              <span>POINT DIFFERENCE</span>
+              <strong className={diff >= 0 ? "positive" : ""}>
+                {diff >= 0 ? "+" : ""}{diff}
+              </strong>
+              <small>{game.points_scored} FOR · {game.points_conceded} AGAINST</small>
+            </div>
+            <div>
+              <span>MOOSE BUCKS P/L</span>
+              <strong className={gamblerSummary && gamblerSummary.net >= 0 ? "positive" : ""}>
+                {gamblerSummary ? `${gamblerSummary.net >= 0 ? "+" : ""}${gamblerSummary.net.toLocaleString()}` : "—"}
+              </strong>
+              <small>{gamblerSummary ? `${gamblerSummary.balance.toLocaleString()} MB BALANCE` : "NO GAMBLES PLAYED"}</small>
+            </div>
+          </section>
+        );
+      })}
+
       {/* Career Highlights */}
       <CareerHighlights
         gameStats={stats.gameStats}
         totalAchievementsUnlocked={achievementUnlocked}
         totalAchievementsPossible={achievementTotal}
       />
+
+      {/* Redesign profile tabs (single-game view) */}
+      {selectedGameId !== null && stats.gameStats.some(g => g.game_id === selectedGameId) && (() => {
+        const game = stats.gameStats.find(g => g.game_id === selectedGameId);
+        const gameMatchCount = matchesByGame[selectedGameId]?.length ?? 0;
+        return (
+          <nav className="profile-tabs" aria-label="Player profile sections">
+            {([
+              ["overview", "Overview", null],
+              ["achievements", "Achievements", `${game ? game.achievements.length : 0}/${achievementTotal}`],
+              ["matches", "Matches", String(gameMatchCount)],
+            ] as const).map(([key, label, badge]) => (
+              <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>
+                {label}
+                {badge && <span>{badge}</span>}
+              </button>
+            ))}
+          </nav>
+        );
+      })()}
 
       {/* Game Content */}
       {stats.gameStats.length === 0 ? (
@@ -338,11 +440,12 @@ export default function PlayerProfilePage() {
           </Link>
         </div>
       ) : selectedGameId !== null ? (
-        /* Single game view */
+        /* Single game view — the active tab slices it */
         stats.gameStats.filter(g => g.game_id === selectedGameId).map((game) => (
           <GameSection
-            key={game.game_id}
+            key={game.game_id + tab}
             game={game}
+            tab={tab}
             playerId={parseInt(playerId)}
             recentMatches={matchesByGame[game.game_id] || []}
             headToHeadData={headToHeadData}
@@ -432,8 +535,8 @@ export default function PlayerProfilePage() {
         </div>
       )}
 
-      {/* Gambling record — virtual-moose-bucks ledger for this player */}
-      <GamblingSection playerId={parseInt(playerId)} />
+      {/* Gambling record — overview tab only */}
+      {tab === 'overview' && <GamblingSection playerId={parseInt(playerId)} />}
     </div>
   );
 }

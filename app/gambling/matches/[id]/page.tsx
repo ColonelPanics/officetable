@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useMe } from '@/lib/contexts/MeContext';
 import { GambleOddsBoard } from '@/components/GambleOddsBoard';
+import { InfoTip } from '@/components/InfoTip';
 import { betsClosingSoon, formatBetsCountdown } from '@/lib/betsClock';
 import type { BankTransaction, Bet, GambleMatch, GambleMatchPlayer, ScoreOutcome, SettleSummary } from '@/lib/types';
 
@@ -277,19 +278,14 @@ export default function GambleMatchPage() {
           <span className="text-amber-600 font-semibold">{predicted}</span>
         </div>
         <div className="text-sm text-gray-500">
-          Entries pay after a 10% house fee, split by score against{' '}
-          <span className="font-semibold text-gray-700">{evensLabel(gm.payout_line ?? 'true_even')}</span> —
-          dead level when the final score lands right on the line, otherwise your share is your score out of{' '}
-          {gm.outcome_total}.
-        </div>
-        <div className="text-xs text-gray-500 mt-1">
-          Every missed bet feeds the gambler's pot, which pays out <b>50% house / 25% to the winner / 25% by score</b> —
-          so it genuinely pays to have people bet <i>against</i> you. Everyone piling onto your exact score gives
-          terrible value; the contrarian money is what builds your pot. And the winner's 25% makes playing —
-          and winning — worth the entry on its own.
+          Entry {gm.entry_fee} MB each · dead level when the final score lands on{' '}
+          <span className="font-semibold text-gray-700">{evensLabel(gm.payout_line ?? 'true_even')}</span>, otherwise your share is your score out of {gm.outcome_total}{' '}
+          <InfoTip>
+            Entries pay after a 10% house fee, split by score against {evensLabel(gm.payout_line ?? 'true_even')}. Every missed bet feeds the gambler's pot, which pays out 50% house / 25% to the winner / 25% by score — so it pays to have people bet against you, and contrarian money builds your pot.
+          </InfoTip>
         </div>
         {gm.special_rules && (
-          <div className="text-sm text-amber-700 italic mt-1">📜 Special rules: {gm.special_rules}</div>
+          <div className="text-sm text-amber-700 italic mt-1">📜 {gm.special_rules}</div>
         )}
       </div>
 
@@ -320,16 +316,12 @@ export default function GambleMatchPage() {
           {/* Odds board + bet form for outsiders */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-card p-5">
-              <div className="text-xs uppercase tracking-wide text-gray-500 mb-3">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-500 mb-3">
                 Exact-score odds (UK prices) · pot {detail.pool} moose bucks
+                <InfoTip align="right">
+                  House rule: total payouts are capped at the bet pool + house bank − 1, so the casino keeps at least 1 moose buck. If long-odds picks hit together, winnings scale down to fit. Whatever's left after payouts — the losing stakes — pays 25% to the match winner and 25% by score, so backing the crowd only fattens the pot you're betting against.
+                </InfoTip>
               </div>
-              <p className="text-[11px] text-gray-400 -mt-2 mb-3">
-                ⚠️ House rule: there are two pots — the bet pool and the house bank — and total payouts are
-                capped at the two combined − 1, so the casino always keeps at least 1 moose buck. If long-odds
-                picks hit together, winnings scale down to fit. Whatever's left after payouts — the losing
-                stakes — pays out 25% to the match winner and 25% by score, so backing the crowd's pick only
-                fattens the pot you're betting against.
-              </p>
               <GambleOddsBoard
                 ladder={ladder}
                 predictedLine={predicted}
@@ -439,10 +431,11 @@ export default function GambleMatchPage() {
                       </button>
                     </div>
                   </details>
-                  <p className="text-[11px] text-gray-400">
-                    Settling pays every bet, splits entries by score against the evens line after the 10% house fee,
-                    and whatever remains in the pot splits 50% house / 25% to the winner / 25% by score. The manual
-                    form exists in case recording elsewhere isn't possible — it settles exactly the same way.
+                  <p className="text-[11px] text-gray-400 flex items-center gap-2">
+                    Settling pays every bet, splits entries by score against the evens line after the 10% house fee, and whatever remains splits 50% house / 25% winner / 25% by score.
+                    <InfoTip align="right">
+                      The manual form exists in case recording elsewhere isn't possible — it settles exactly the same way as recording a real match.
+                    </InfoTip>
                   </p>
                 </div>
               )}

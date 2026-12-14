@@ -344,7 +344,7 @@ export default function SettingsPage() {
 
       {/* Branding Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-800 to-slate-900">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">✏️</span> Branding
           </h2>
@@ -405,7 +405,7 @@ export default function SettingsPage() {
 
       {/* Colors Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-purple-600 to-pink-600">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">🎨</span> Colors
           </h2>
@@ -542,7 +542,7 @@ export default function SettingsPage() {
 
       {/* Seasonal Flair Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-500">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">🎄</span> Seasonal Flair
           </h2>
@@ -583,7 +583,7 @@ export default function SettingsPage() {
 
       {/* Game Images Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-500 to-cyan-500">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">🎮</span> Game Images
           </h2>
@@ -638,7 +638,7 @@ export default function SettingsPage() {
 
       {/* Live Chat Score Emojis — per-game goal emoji for live Chat updates */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-500">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">📣</span> Live Match Chat Emojis
           </h2>
@@ -702,7 +702,7 @@ export default function SettingsPage() {
 
       {/* Player Avatars Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-indigo-500 to-violet-500">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">👤</span> Player Avatars
           </h2>
@@ -764,7 +764,7 @@ export default function SettingsPage() {
 
       {/* Inactivity Threshold Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-gray-600 to-gray-700 dark:from-[#3a4356] dark:to-[#2e3644]">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">💤</span> Inactivity
           </h2>
@@ -801,7 +801,7 @@ export default function SettingsPage() {
 
       {/* Seasons Section */}
       <div className="bg-card rounded-xl shadow-lg overflow-hidden mb-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-indigo-500 to-violet-600">
+        <div className="panel-head">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <span className="text-xl">🗓️</span> Seasons
           </h2>
