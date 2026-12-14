@@ -310,6 +310,7 @@ const seedAchievements = db.prepare(`
     ('revenge_tour', 'Lose to someone, then beat them in a rematch that same day', 'special', '💣'),
     ('agreeable', 'Draw 3 games in a row', 'streak', '🕊️'),
     ('streak_breaker', 'End someone''s 5 or more game winning streak', 'streak', '🛑'),
+    ('persistence', 'Beat a player after losing 5 straight games to them', 'streak', '🧗'),
     ('wire_to_wire', 'Score the first point and never trail in a live-tracked match', 'special', '🛡️'),
     ('comeback_kid', 'Trail by 2 or more points and still win a live-tracked match', 'special', '🔄'),
     ('marathon', 'Win a live-tracked match that lasted 15 minutes or more', 'special', '⏱️'),
@@ -531,6 +532,7 @@ const updateAchievementIcons = db.prepare(`
     WHEN 'revenge_tour' THEN '💣'
     WHEN 'agreeable' THEN '🕊️'
     WHEN 'streak_breaker' THEN '🛑'
+    WHEN 'persistence' THEN '🧗'
     WHEN 'wire_to_wire' THEN '🛡️'
     WHEN 'comeback_kid' THEN '🔄'
     WHEN 'marathon' THEN '⏱️'

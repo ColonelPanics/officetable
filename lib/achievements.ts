@@ -1148,6 +1148,45 @@ export function checkAchievements(context: AchievementContext): AchievementResul
     }
   }
 
+  // Persistence: Beat a player after losing 5 straight games to them.
+  // Per-opponent dedup (the_dominator style) — rebuilt streaks don't repeat.
+  if (!isDraw) {
+    for (const winnerId of winnerIds) {
+      for (const loserId of loserIds) {
+        const h2h = db.prepare(`
+          SELECT
+            (SELECT MAX(mp2.score) FROM match_participants mp2 WHERE mp2.match_id = mp.match_id AND mp2.player_id = ?) as streaker_score,
+            (SELECT MAX(mp2.score) FROM match_participants mp2 WHERE mp2.match_id = mp.match_id AND mp2.player_id = ?) as my_score
+          FROM matches m
+          JOIN match_participants mp ON m.id = mp.match_id
+          WHERE m.game_id = ? AND m.id < ? AND m.season_id = ? AND mp.player_id = ?
+          ORDER BY m.played_at DESC, m.id DESC
+          LIMIT 5
+        `).all(loserId, winnerId, gameId, matchId, seasonId, loserId) as
+          | { streaker_score: number; my_score: number }[];
+
+        if (h2h.length < 5) continue;
+        if (!h2h.every(g => g.streaker_score > g.my_score)) continue;
+
+        const loserName = playerNameMap.get(loserId) ?? '';
+        const existingPersistence = db.prepare(`
+          SELECT COUNT(*) as count FROM player_achievements pa
+          JOIN achievements a ON pa.achievement_id = a.id
+          WHERE pa.player_id = ? AND pa.game_id = ? AND pa.season_id = ? AND a.name = 'persistence'
+            AND JSON_EXTRACT(pa.metadata, '$.opponent') = ?
+        `).get(winnerId, gameId, seasonId, loserName) as { count: number };
+        if (existingPersistence.count > 0) continue;
+
+        results.push({
+          achievementName: 'persistence',
+          playerId: winnerId,
+          matchId,
+          metadata: { opponent: loserName, streak: 5 }
+        });
+      }
+    }
+  }
+
   // Agreeable: Draw 3 times in a row. Best-of (fixed-total) games only —
   // a "first to X" game can't legitimately end level. Once per season,
   // since a drawn run stays qualifying for as long as it keeps going.
