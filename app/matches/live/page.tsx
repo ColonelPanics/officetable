@@ -667,36 +667,26 @@ function LiveMatchContent() {
           </div>
         )}
 
-        {/* Scoreline */}
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <div className="bg-gradient-to-br from-red-500 to-red-600 rounded-xl p-4 text-white text-center">
-            <div className="text-xs font-semibold uppercase tracking-wide mb-1 opacity-80">{team1Name}</div>
-            <div className="text-6xl font-bold tabular-nums">{score1}</div>
-          </div>
-          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-4 text-white text-center">
-            <div className="text-xs font-semibold uppercase tracking-wide mb-1 opacity-80">{team2Name}</div>
-            <div className="text-6xl font-bold tabular-nums">{score2}</div>
-          </div>
-        </div>
-
-        {/* Score buttons */}
-        <p className="text-center text-xs text-gray-400 mb-2">Tap the winner of each point</p>
+        {/* Scoreline + tap zones merged, redesign live-screen style */}
+        <p className="text-center text-xs text-gray-500 mb-2">Tap the winner of each point</p>
         <div className="grid grid-cols-2 gap-3 mb-4">
           <button
             type="button"
             onPointerDown={() => recordPoint(0)}
-            className="touch-manipulation bg-gradient-to-b from-red-500 to-red-600 text-white rounded-2xl py-10 text-4xl font-bold active:scale-95 active:from-red-600 transition-transform shadow-lg"
+            className="live-score-btn red touch-manipulation"
           >
-            <div className="text-2xl">{team1Name}</div>
-            <div className="mt-2 text-sm font-normal opacity-80">+1 point</div>
+            <span className="who">{team1Name}</span>
+            <span className="numeral tabular-nums">{score1}</span>
+            <small>+1 POINT{selectedGameData ? ` · TO ${selectedGameData.score_value}` : ''}</small>
           </button>
           <button
             type="button"
             onPointerDown={() => recordPoint(1)}
-            className="touch-manipulation bg-gradient-to-b from-blue-500 to-blue-600 text-white rounded-2xl py-10 text-4xl font-bold active:scale-95 active:from-blue-600 transition-transform shadow-lg"
+            className="live-score-btn blue touch-manipulation"
           >
-            <div className="text-2xl">{team2Name}</div>
-            <div className="mt-2 text-sm font-normal opacity-80">+1 point</div>
+            <span className="who">{team2Name}</span>
+            <span className="numeral tabular-nums">{score2}</span>
+            <small>+1 POINT{selectedGameData ? ` · TO ${selectedGameData.score_value}` : ''}</small>
           </button>
         </div>
 

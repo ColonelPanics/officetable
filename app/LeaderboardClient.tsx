@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSelectedGame } from "@/lib/hooks/useSelectedGame";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { Icon } from "@/components/icons";
 import { SeasonalDecor } from "@/components/SeasonalDecor";
 import { TrendSparkline } from "@/components/TrendSparkline";
 import type { LeaderboardEntry } from "@/lib/types";
@@ -381,370 +382,233 @@ export default function LeaderboardClient({
         )}
       </section>
 
+      {/* Redesign quick actions row */}
+      <section className="quick-row mb-8">
+        <Link className="live-cta" href="/matches/live">
+          <span className="live-icon"><Icon name="bolt" /></span>
+          <span><small>LIVE SCORER</small><span className="cta-title">Record live</span></span>
+          <Icon name="chevron" />
+        </Link>
+        <Link className="recent-card" href="/matches">
+          <span className="live-chip"><i /> FULL RECORD</span>
+          <span className="card-title">Match history</span>
+          <span className="watch">
+            {gameStats ? `${gameStats.total_matches.toLocaleString()} results` : 'Browse'} <Icon name="chevron" size={14} />
+          </span>
+        </Link>
+        <Link className="daily-card" href="/ladder-history">
+          <span className="eyebrow">TIME MACHINE</span>
+          <p>Step back through the ladder — the table, exactly as it stood.</p>
+          <span className="watch" style={{ marginLeft: 0 }}>Open <Icon name="chevron" size={14} /></span>
+        </Link>
+      </section>
+
       {gameStats && (
-        <div className="mb-8 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-5 text-white shadow-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl">🎮</span>
-              <span className="text-sm font-medium text-slate-200 uppercase tracking-wide">Matches</span>
-            </div>
-            <div className="text-3xl font-bold">{gameStats.total_matches.toLocaleString()}</div>
+        <section className="stat-row mb-8">
+          <div className="stat-card">
+            <small>MATCHES</small>
+            <b>{gameStats.total_matches.toLocaleString()}</b>
           </div>
-          <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-xl p-5 text-white shadow-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl">👥</span>
-              <span className="text-sm font-medium text-white/80 uppercase tracking-wide">Players</span>
-            </div>
-            <div className="text-3xl font-bold">{gameStats.active_players}</div>
+          <div className="stat-card">
+            <small>ACTIVE PLAYERS</small>
+            <b>{gameStats.active_players}</b>
             {gameStats.total_players > gameStats.active_players && (
-              <div className="text-xs text-white/80 mt-1">{gameStats.total_players} total</div>
+              <span>{gameStats.total_players} on the roster</span>
             )}
           </div>
-          <div className="bg-gradient-to-br from-red-500 to-red-600 rounded-xl p-5 text-white shadow-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl">🔴</span>
-              <span className="text-sm font-medium text-white/80 uppercase tracking-wide">Team 1</span>
-            </div>
-            <div className="text-3xl font-bold">{gameStats.team0_points.toLocaleString()}</div>
+          <div className="stat-card">
+            <small>RED SIDE POINTS</small>
+            <b className="c-red">{gameStats.team0_points.toLocaleString()}</b>
           </div>
-          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-5 text-white shadow-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl">🔵</span>
-              <span className="text-sm font-medium text-white/80 uppercase tracking-wide">Team 2</span>
-            </div>
-            <div className="text-3xl font-bold">{gameStats.team1_points.toLocaleString()}</div>
+          <div className="stat-card">
+            <small>BLUE SIDE POINTS</small>
+            <b className="c-blue">{gameStats.team1_points.toLocaleString()}</b>
           </div>
-        </div>
+        </section>
       )}
 
       {gameRecords && (
-        <div className="mb-8 bg-card rounded-xl shadow-lg overflow-hidden">
-          <div className={`px-6 py-4 bg-gradient-to-r ${effectiveTheme.headerGradient} border-b border-black/20`}>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <span>🏆</span> Game Records
-            </h2>
+        <section className="board-panel mb-8">
+          <div className="board-head">
+            <div>
+              <span className="eyebrow">GAME RECORDS{effectiveTheme.id !== 'none' ? ` · ${effectiveTheme.label.toUpperCase()}` : ''}</span>
+              <h2>Record holders</h2>
+            </div>
           </div>
-          <div className="p-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="p-4 sm:p-5">
+            <div className="record-grid">
               {gameRecords.peak_skill_ever && (
-                <Link
-                  href={`/players/${gameRecords.peak_skill_ever.player_id}`}
-                  className="group bg-gradient-to-br from-emerald-50 to-green-50 border border-emerald-200 rounded-xl p-4 hover:shadow-lg hover:border-emerald-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">📈</span>
-                    <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Peak Skill</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors">
-                    {gameRecords.peak_skill_ever.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-emerald-600 mt-1">
-                    {(gameRecords.peak_skill_ever.value as number).toFixed(0)}
-                  </div>
+                <Link href={`/players/${gameRecords.peak_skill_ever.player_id}`} className="record-tile">
+                  <small className="text-emerald-700">📈 PEAK SKILL</small>
+                  <b>{gameRecords.peak_skill_ever.player_name}</b>
+                  <span>{(gameRecords.peak_skill_ever.value as number).toFixed(0)} rating</span>
                 </Link>
               )}
               {gameRecords.trough_skill_ever && (
-                <Link
-                  href={`/players/${gameRecords.trough_skill_ever.player_id}`}
-                  className="group bg-gradient-to-br from-red-50 to-orange-50 border border-red-200 rounded-xl p-4 hover:shadow-lg hover:border-red-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">📉</span>
-                    <span className="text-xs font-semibold text-red-700 uppercase tracking-wide">Lowest Skill</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-red-700 transition-colors">
-                    {gameRecords.trough_skill_ever.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-red-600 mt-1">
-                    {(gameRecords.trough_skill_ever.value as number).toFixed(0)}
-                  </div>
+                <Link href={`/players/${gameRecords.trough_skill_ever.player_id}`} className="record-tile">
+                  <small className="text-red-700">📉 LOWEST SKILL</small>
+                  <b>{gameRecords.trough_skill_ever.player_name}</b>
+                  <span>{(gameRecords.trough_skill_ever.value as number).toFixed(0)} rating</span>
                 </Link>
               )}
               {gameRecords.most_games && (
-                <Link
-                  href={`/players/${gameRecords.most_games.player_id}`}
-                  className="group bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 hover:shadow-lg hover:border-blue-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">🎮</span>
-                    <span className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Most Games</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
-                    {gameRecords.most_games.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-blue-600 mt-1">
-                    {gameRecords.most_games.value}
-                  </div>
+                <Link href={`/players/${gameRecords.most_games.player_id}`} className="record-tile">
+                  <small className="text-blue-700">🎮 MOST GAMES</small>
+                  <b>{gameRecords.most_games.player_name}</b>
+                  <span>{gameRecords.most_games.value} played</span>
                 </Link>
               )}
               {gameRecords.highest_win_rate && (
-                <Link
-                  href={`/players/${gameRecords.highest_win_rate.player_id}`}
-                  className="group bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200 rounded-xl p-4 hover:shadow-lg hover:border-amber-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">👑</span>
-                    <span className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Best Win %</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-amber-700 transition-colors">
-                    {gameRecords.highest_win_rate.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-amber-600 mt-1">
-                    {(gameRecords.highest_win_rate.value as number).toFixed(0)}%
-                  </div>
-                  <div className="text-[10px] text-amber-500 mt-1">min 20 games</div>
+                <Link href={`/players/${gameRecords.highest_win_rate.player_id}`} className="record-tile">
+                  <small className="text-amber-700">👑 BEST WIN %</small>
+                  <b>{gameRecords.highest_win_rate.player_name}</b>
+                  <span>{(gameRecords.highest_win_rate.value as number).toFixed(0)}% · min 20 games</span>
                 </Link>
               )}
               {gameRecords.longest_win_streak && (
-                <Link
-                  href={`/players/${gameRecords.longest_win_streak.player_id}`}
-                  className="group bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-xl p-4 hover:shadow-lg hover:border-green-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">🔥</span>
-                    <span className="text-xs font-semibold text-green-700 uppercase tracking-wide">Win Streak</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-green-700 transition-colors">
-                    {gameRecords.longest_win_streak.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-green-600 mt-1">
-                    {gameRecords.longest_win_streak.value}
-                  </div>
+                <Link href={`/players/${gameRecords.longest_win_streak.player_id}`} className="record-tile">
+                  <small className="text-green-700">🔥 WIN STREAK</small>
+                  <b>{gameRecords.longest_win_streak.player_name}</b>
+                  <span>{gameRecords.longest_win_streak.value} in a row</span>
                 </Link>
               )}
               {gameRecords.longest_lose_streak && (
-                <Link
-                  href={`/players/${gameRecords.longest_lose_streak.player_id}`}
-                  className="group bg-gradient-to-br from-rose-50 to-pink-50 border border-rose-200 rounded-xl p-4 hover:shadow-lg hover:border-rose-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">💔</span>
-                    <span className="text-xs font-semibold text-rose-700 uppercase tracking-wide">Lose Streak</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-rose-700 transition-colors">
-                    {gameRecords.longest_lose_streak.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-rose-600 mt-1">
-                    {gameRecords.longest_lose_streak.value}
-                  </div>
+                <Link href={`/players/${gameRecords.longest_lose_streak.player_id}`} className="record-tile">
+                  <small className="text-rose-700">💔 LOSE STREAK</small>
+                  <b>{gameRecords.longest_lose_streak.player_name}</b>
+                  <span>{gameRecords.longest_lose_streak.value} in a row</span>
                 </Link>
               )}
               {gameRecords.longest_unbeaten_streak && (
-                <Link
-                  href={`/players/${gameRecords.longest_unbeaten_streak.player_id}`}
-                  className="group bg-gradient-to-br from-cyan-50 to-teal-50 border border-cyan-200 rounded-xl p-4 hover:shadow-lg hover:border-cyan-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">🛡️</span>
-                    <span className="text-xs font-semibold text-cyan-700 uppercase tracking-wide">Unbeaten</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-cyan-700 transition-colors">
-                    {gameRecords.longest_unbeaten_streak.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-cyan-600 mt-1">
-                    {gameRecords.longest_unbeaten_streak.value}
-                  </div>
+                <Link href={`/players/${gameRecords.longest_unbeaten_streak.player_id}`} className="record-tile">
+                  <small className="text-cyan-700">🛡️ UNBEATEN</small>
+                  <b>{gameRecords.longest_unbeaten_streak.player_name}</b>
+                  <span>{gameRecords.longest_unbeaten_streak.value} straight</span>
                 </Link>
               )}
               {gameRecords.biggest_skill_gain && (
-                <Link
-                  href={`/players/${gameRecords.biggest_skill_gain.player_id}`}
-                  className="group bg-gradient-to-br from-lime-50 to-green-50 border border-lime-200 rounded-xl p-4 hover:shadow-lg hover:border-lime-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">🚀</span>
-                    <span className="text-xs font-semibold text-lime-700 uppercase tracking-wide">Biggest Gain</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-lime-700 transition-colors">
-                    {gameRecords.biggest_skill_gain.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-lime-600 mt-1">
-                    +{(gameRecords.biggest_skill_gain.value as number).toFixed(0)}
-                  </div>
+                <Link href={`/players/${gameRecords.biggest_skill_gain.player_id}`} className="record-tile">
+                  <small className="text-lime-700">🚀 BIGGEST GAIN</small>
+                  <b>{gameRecords.biggest_skill_gain.player_name}</b>
+                  <span>+{(gameRecords.biggest_skill_gain.value as number).toFixed(0)} in one match</span>
                 </Link>
               )}
               {gameRecords.biggest_skill_loss && (
-                <Link
-                  href={`/players/${gameRecords.biggest_skill_loss.player_id}`}
-                  className="group bg-gradient-to-br from-orange-50 to-red-50 border border-orange-200 rounded-xl p-4 hover:shadow-lg hover:border-orange-300 transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xl">💫</span>
-                    <span className="text-xs font-semibold text-orange-700 uppercase tracking-wide">Biggest Loss</span>
-                  </div>
-                  <div className="font-bold text-gray-900 group-hover:text-orange-700 transition-colors">
-                    {gameRecords.biggest_skill_loss.player_name}
-                  </div>
-                  <div className="text-2xl font-bold text-orange-600 mt-1">
-                    -{(gameRecords.biggest_skill_loss.value as number).toFixed(0)}
-                  </div>
+                <Link href={`/players/${gameRecords.biggest_skill_loss.player_id}`} className="record-tile">
+                  <small className="text-orange-700">💫 BIGGEST LOSS</small>
+                  <b>{gameRecords.biggest_skill_loss.player_name}</b>
+                  <span>−{(gameRecords.biggest_skill_loss.value as number).toFixed(0)} in one match</span>
                 </Link>
               )}
             </div>
           </div>
-        </div>
+        </section>
       )}
-
-      <div className="mb-4 flex flex-wrap gap-4">
-        <label className="flex items-center gap-2 text-sm text-gray-600">
-          <input
-            type="checkbox"
-            checked={showRetired}
-            onChange={(e) => setShowRetired(e.target.checked)}
-            className="rounded border-border text-primary focus:ring-primary"
-          />
-          Show retired players
-        </label>
-        <label className="flex items-center gap-2 text-sm text-gray-600">
-          <input
-            type="checkbox"
-            checked={showInactive}
-            onChange={(e) => setShowInactive(e.target.checked)}
-            className="rounded border-border text-primary focus:ring-primary"
-          />
-          Show inactive players
-        </label>
-      </div>
-
-      {loading ? (
-        <div className="text-gray-500">Loading...</div>
-      ) : leaderboard.length === 0 ? (
-        <LeaderboardEmptyState
-          seasonView={seasonView}
-          viewedSeason={viewedSeason}
-          selectedGameId={selectedGameId}
-          seasonMatchCount={seasonView === 'current' || viewedSeason?.is_current ? gameStats?.total_matches ?? 0 : 0}
-          now={now}
-        />
-      ) : (
-        <div className="bg-card rounded-xl shadow-lg overflow-hidden board-table">
-          <div className="overflow-x-auto">
-          <table className="min-w-full">
-            <thead>
-              <tr className={`bg-gradient-to-r ${effectiveTheme.headerGradient} border-b border-black/20`}>
-                {["Rank", "Player", "Rating", "Trend", "W/L/D", "Win Rate"].map((heading) => (
-                  <th
-                    key={heading}
-                    className={`px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider ${
-                      effectiveTheme.id === 'none' ? 'text-gray-500' : 'text-white/80'
-                    }`}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {leaderboard.map((entry, index) => {
-                const totalGames = entry.wins + entry.losses + entry.draws;
-                const winRate = totalGames > 0 ? ((entry.wins / totalGames) * 100).toFixed(0) : "0";
-                const isRetired = entry.status === 'retired';
-                const isInactive = entry.is_inactive ?? false;
-                const rank = index + 1;
-
-                // Calculate days since last match
-                const daysSinceLastMatch = entry.last_match_at
-                  ? Math.floor((Date.now() - new Date(entry.last_match_at).getTime()) / (1000 * 60 * 60 * 24))
-                  : null;
-
-                // Rank badge component
-                const rankBadge = () => {
-                  if (rank === 1) return <span className="text-2xl">🥇</span>;
-                  if (rank === 2) return <span className="text-2xl">🥈</span>;
-                  if (rank === 3) return <span className="text-2xl">🥉</span>;
-                  return <span className="text-sm font-bold text-gray-400">#{rank}</span>;
-                };
-
-                // Row background for top 3
-                const rowBg = rank === 1 ? 'bg-gradient-to-r from-amber-50 to-yellow-50' :
-                              rank === 2 ? 'bg-gradient-to-r from-slate-50 to-gray-50' :
-                              rank === 3 ? 'bg-gradient-to-r from-orange-50 to-amber-50' :
-                              isRetired ? 'bg-gray-50' :
-                              isInactive ? 'bg-gray-50' : 'bg-card';
-
-                return (
-                  <tr
-                    key={entry.player_id}
-                    className={`${rowBg} hover:brightness-95 transition-all duration-150`}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {rankBadge()}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <Link
-                        href={`/players/${entry.player_id}`}
-                        className={`group flex items-center gap-3 ${isRetired || isInactive ? 'opacity-60' : ''}`}
-                      >
-                        <PlayerAvatar
-                          name={entry.player_name}
-                          avatarUrl={entry.avatar_url}
-                          size={40}
-                          ringClass="shadow-md"
-                          fallbackClassName={
-                            rank === 1 ? 'bg-gradient-to-br from-amber-400 to-yellow-500 text-white' :
-                            rank === 2 ? 'bg-gradient-to-br from-slate-300 to-slate-400 text-white' :
-                            rank === 3 ? 'bg-gradient-to-br from-orange-400 to-amber-500 text-white' :
-                            'bg-gray-200 text-gray-600'
-                          }
-                        />
-                        <div>
-                          <span className={`font-semibold text-gray-900 group-hover:text-primary transition-colors ${isRetired ? 'line-through' : ''}`}>
-                            {entry.player_name}
-                          </span>
-                          {isRetired && (
-                            <span className="ml-2 text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full">
-                              Retired
-                            </span>
-                          )}
-                          {isInactive && !isRetired && (
-                            <span className="ml-2 text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
-                              Inactive{daysSinceLastMatch !== null ? ` (${daysSinceLastMatch}d)` : ''}
-                            </span>
-                          )}
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg font-bold text-gray-900">
-                          {entry.elo < 0 ? '-' : ''}{Math.abs(Math.trunc(entry.elo))}
-                        </span>
-                        <span className="text-xs text-gray-400 font-mono">
-                          .{Math.abs(entry.elo - Math.trunc(entry.elo)).toFixed(3).slice(2)}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <TrendSparkline deltas={entry.trend} />
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-sm">
-                        <span className="text-green-600 font-semibold">{entry.wins}</span>
-                        <span className="text-gray-300">/</span>
-                        <span className="text-red-500 font-semibold">{entry.losses}</span>
-                        <span className="text-gray-300">/</span>
-                        <span className="text-gray-500">{entry.draws}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-2 bg-gray-200 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-green-400 to-emerald-500 rounded-full"
-                            style={{ width: `${winRate}%` }}
-                          />
-                        </div>
-                        <span className="text-sm font-semibold text-gray-700">{winRate}%</span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <section className="board-panel">
+        <div className="board-head">
+          <div>
+            <span className="eyebrow">{selectedGame ? gameName(selectedGame.name).toUpperCase() : 'LADDER'}</span>
+            <h2>The standings</h2>
+          </div>
+          <div className="side-note">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showRetired}
+                onChange={(e) => setShowRetired(e.target.checked)}
+                className="accent-[var(--primary)]"
+              />
+              RETIRED
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showInactive}
+                onChange={(e) => setShowInactive(e.target.checked)}
+                className="accent-[var(--primary)]"
+              />
+              INACTIVE
+            </label>
           </div>
         </div>
-      )}
+
+        {!loading && leaderboard.length > 0 && (
+          <div className="table-labels">
+            <span>RANK / PLAYER</span><span>FORM</span><span>W–L–D</span><span>RATING</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="px-6 py-6 text-sm text-gray-500">Loading…</div>
+        ) : leaderboard.length === 0 ? (
+          <LeaderboardEmptyState
+            seasonView={seasonView}
+            viewedSeason={viewedSeason}
+            selectedGameId={selectedGameId}
+            seasonMatchCount={seasonView === 'current' || viewedSeason?.is_current ? gameStats?.total_matches ?? 0 : 0}
+            now={now}
+          />
+        ) : (
+          <div className="player-list">
+            {leaderboard.map((entry, index) => {
+              const totalGames = entry.wins + entry.losses + entry.draws;
+              const winRate = totalGames > 0 ? ((entry.wins / totalGames) * 100).toFixed(0) : "0";
+              const isRetired = entry.status === 'retired';
+              const isInactive = entry.is_inactive ?? false;
+              const rank = index + 1;
+              const netTrend = Math.round(entry.trend.reduce((a, b) => a + b, 0));
+              const decimals = Math.abs(entry.elo - Math.trunc(entry.elo)).toFixed(3).slice(2);
+              const daysSinceLastMatch = entry.last_match_at
+                ? Math.floor((Date.now() - new Date(entry.last_match_at).getTime()) / (1000 * 60 * 60 * 24))
+                : null;
+              const lastPlayed = daysSinceLastMatch === null
+                ? 'no matches yet'
+                : daysSinceLastMatch === 0 ? 'played today' : `last played ${daysSinceLastMatch}d ago`;
+
+              return (
+                <Link
+                  key={entry.player_id}
+                  href={`/players/${entry.player_id}`}
+                  className={`player-row ${rank === 1 ? 'first' : ''} ${isRetired || isInactive ? 'opacity-60' : ''}`}
+                >
+                  <span className="rank">
+                    {rank === 1 ? <Icon name="trophy" size={19} /> : String(rank).padStart(2, '0')}
+                  </span>
+                  <span className="player">
+                    <PlayerAvatar name={entry.player_name} avatarUrl={entry.avatar_url} size={40} ringClass="shadow-md" />
+                    <span>
+                      <strong className={isRetired ? 'line-through' : ''}>{entry.player_name}</strong>
+                      <small>{lastPlayed}</small>
+                    </span>
+                    {isRetired && <span className="player-tag">RETIRED</span>}
+                    {isInactive && !isRetired && <span className="player-tag gold">OUT {daysSinceLastMatch}D</span>}
+                  </span>
+                  <span className="form">
+                    <TrendSparkline deltas={entry.trend} />
+                    {entry.trend.length > 0 && (
+                      <b className={netTrend >= 0 ? 'win' : 'loss'}>
+                        {netTrend >= 0 ? `+${netTrend}` : netTrend} ELO
+                      </b>
+                    )}
+                  </span>
+                  <span className="record-cell">
+                    <strong>{entry.wins}<span className="text-gray-400">–</span>{entry.losses}</strong>
+                    <small>{entry.draws} draw{entry.draws === 1 ? '' : 's'} · {winRate}% win</small>
+                  </span>
+                  <span className="rating-cell">
+                    <strong>{entry.elo < 0 ? '−' : ''}{Math.abs(Math.trunc(entry.elo))}</strong>
+                    <small>.{decimals}</small>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        <Link className="view-all" href="/ladder-history">
+          VIEW FULL LADDER HISTORY <Icon name="arrow" size={15} />
+        </Link>
+      </section>
     </div>
   );
 }

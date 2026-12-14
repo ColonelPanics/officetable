@@ -68,6 +68,16 @@ function adjustBrightness(hex: string, percent: number): string {
   return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
 }
 
+/** Perceived luminance → the text color that stays legible on a primary CTA. */
+function contrastFor(hex: string): string {
+  const cleanHex = hex.replace('#', '');
+  const r = parseInt(cleanHex.substring(0, 2), 16);
+  const g = parseInt(cleanHex.substring(2, 4), 16);
+  const b = parseInt(cleanHex.substring(4, 6), 16);
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 150 ? '#11150b' : '#f2f0e9';
+}
+
 interface ThemeProviderProps {
   children: ReactNode;
 }
@@ -155,6 +165,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     root.style.setProperty('--primary', newSettings.primary_color);
     root.style.setProperty('--primary-hover', primaryHover);
     root.style.setProperty('--primary-light', primaryLight);
+    root.style.setProperty('--primary-contrast', contrastFor(newSettings.primary_color));
     root.style.setProperty('--accent', newSettings.accent_color);
     root.style.setProperty('--accent-light', accentLight);
   }, []);

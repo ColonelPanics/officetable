@@ -11,22 +11,15 @@ import { MeSwitcher } from '@/components/MeSwitcher';
 export default function GamblingLayout({ children }: { children: ReactNode }) {
   return (
     <MeProvider>
-      <div className="min-h-screen bg-background">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <Link href="/" className="text-sm text-gray-500 hover:text-primary transition-colors">
-                ← Leaderboard
-              </Link>
-              <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                🎲 Gambling
-                <span className="text-xs font-normal text-gray-500">(office moose bucks — virtual money)</span>
-              </h1>
-            </div>
+      <div className="min-h-screen">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4">
+          {/* Identity lives in the bookie page hero now; keep the bank login
+              switcher pinned to the top-right */}
+          <div className="flex items-center justify-end relative">
             <MeSwitcher />
           </div>
-          {children}
         </div>
+        {children}
       </div>
     </MeProvider>
   );

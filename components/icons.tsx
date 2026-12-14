@@ -13,7 +13,8 @@ export type IconName =
   | "arrow"
   | "clock"
   | "bolt"
-  | "undo";
+  | "undo"
+  | "wallet";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   trophy: <><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/></>,
@@ -28,6 +29,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
   bolt: <path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/>,
   undo: <><path d="m9 7-5 5 5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/></>,
+  wallet: <><path d="M3 6h16v13H3z"/><path d="M3 8V5a2 2 0 0 1 2-2h12M15 11h6v5h-6a2.5 2.5 0 0 1 0-5Z"/></>,
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
