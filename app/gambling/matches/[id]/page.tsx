@@ -513,7 +513,7 @@ function RecentHistory({ form, h2h }: { form: GambleFormEntry[]; h2h: GambleH2HM
         <div className="mt-4 pt-3 border-t border-gray-100">
           <div className="text-sm font-semibold mb-1.5">
             Head-to-head
-            <span className="text-[10px] font-normal text-gray-400 ml-1">last {h2h.length} matches between this gamble's players, any pairing</span>
+            <span className="text-[10px] font-normal text-gray-400 ml-1">last {h2h.length} matches between this gamble's two sides</span>
           </div>
           <div className="space-y-1">
             {h2h.map((m, i) => (

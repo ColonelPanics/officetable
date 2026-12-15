@@ -107,12 +107,16 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // Recently settled
+    // Recently settled (roster attached too, so team gambles render full sides)
     const settledRows = db.prepare(
       `${MATCH_SQL} WHERE gm.status = 'settled'
        ${Number.isInteger(gameId) ? 'AND gm.game_id = ?' : ''}
        ORDER BY gm.settled_at DESC LIMIT 10`
     ).all(...(Number.isInteger(gameId) ? [gameId] : [])) as GambleMatch[];
+    const settled = settledRows.map(row => ({
+      ...row,
+      participants: getGambleParticipants(row.id),
+    }));
 
     return NextResponse.json({
       me: Number.isInteger(playerId)
@@ -124,14 +128,7 @@ export async function GET(request: NextRequest) {
       team_challenges: teamChallenges,
       callouts,
       live_matches: live,
-      settled_matches: settledRows.map(row => ({
-        id: row.id,
-        game_name: row.game_name,
-        red_player_name: row.red_player_name,
-        blue_player_name: row.blue_player_name,
-        entry_fee: row.entry_fee,
-        settled_at: row.settled_at,
-      })),
+      settled_matches: settled,
     });
   } catch (error) {
     return gambleErrorResponse(error);

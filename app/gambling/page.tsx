@@ -19,6 +19,21 @@ interface ChallengeWithNames extends Challenge {
   slots?: ChallengeSlot[];
 }
 
+/** Full side names from the gamble's roster; falls back to the first-seat
+ *  name columns for legacy shapes without a roster. */
+function sideNamesOf(m: {
+  red_player_name?: string;
+  blue_player_name?: string;
+  participants?: { team: number; player_id: number; player_name?: string }[];
+}): [string, string] {
+  if (m.participants && m.participants.length > 0) {
+    const names = (team: number) =>
+      m.participants!.filter(p => p.team === team).map(p => p.player_name ?? `Player ${p.player_id}`).join(' & ');
+    return [names(0) || m.red_player_name || 'Red', names(1) || m.blue_player_name || 'Blue'];
+  }
+  return [m.red_player_name ?? 'Red', m.blue_player_name ?? 'Blue'];
+}
+
 /** Human summary of a team challenge's seats, e.g. "Stuts & Mark vs BlueB, 1 open seat". */
 function teamSeatsLine(c: ChallengeWithNames): string | null {
   const slots = c.slots;
@@ -65,6 +80,7 @@ interface LobbyData {
     game_name?: string;
     red_player_name?: string;
     blue_player_name?: string;
+    participants?: { team: number; player_id: number; player_name?: string }[];
     scheduled_at: string;
     entry_fee: number;
     derived_status: string;
@@ -80,6 +96,7 @@ interface LobbyData {
     game_name?: string;
     red_player_name?: string;
     blue_player_name?: string;
+    participants?: { team: number; player_id: number; player_name?: string }[];
     entry_fee: number;
     settled_at?: string;
   }[];
@@ -245,9 +262,16 @@ export default function GamblingLobby() {
                   })()}
                 </div>
                 <div className="market-title">
-                  <span className="red">{m.red_player_name}</span>
-                  <span className="vs">VS</span>
-                  <span className="blue">{m.blue_player_name}</span>
+                  {(() => {
+                    const [red, blue] = sideNamesOf(m);
+                    return (
+                      <>
+                        <span className="red">{red}</span>
+                        <span className="vs">VS</span>
+                        <span className="blue">{blue}</span>
+                      </>
+                    );
+                  })()}
                 </div>
                 <div className="market-meta">
                   {m.game_name} · {new Date(m.scheduled_at.replace(' ', 'T') + 'Z').toLocaleString('en-GB', {
@@ -764,9 +788,16 @@ export default function GamblingLobby() {
                 className="flex items-center justify-between rounded-lg border border-gray-100 bg-card px-4 py-2 text-sm hover:bg-gray-50"
               >
                 <span>
-                  <span className="font-medium text-gray-800">{m.red_player_name}</span>
-                  <span className="text-gray-400"> vs </span>
-                  <span className="font-medium text-gray-800">{m.blue_player_name}</span>
+                  {(() => {
+                    const [red, blue] = sideNamesOf(m);
+                    return (
+                      <>
+                        <span className="font-medium text-gray-800">{red}</span>
+                        <span className="text-gray-400"> vs </span>
+                        <span className="font-medium text-gray-800">{blue}</span>
+                      </>
+                    );
+                  })()}
                   <span className="text-gray-500"> · {m.game_name} · entry {m.entry_fee}</span>
                 </span>
                 <span className="text-xs text-gray-400">
