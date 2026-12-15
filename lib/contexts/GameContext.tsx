@@ -164,12 +164,14 @@ export function GameProvider({ children, initialGameId }: GameProviderProps) {
   }, [selectedGameId, seasonView, syncUrl]);
 
   const setSeasonView = useCallback((view: SeasonView) => {
-    if (view === seasonView) return; // no-op: URL stamp effect owns the URL
+    // seasonView must be a dep: comparing against a stale closure made
+    // picking the current season a silent no-op (e.g. switching back from
+    // all-time — the callback keeps the value from its creation render).
     setSeasonViewState(view);
-    if (typeof window !== 'undefined' && selectedGameId !== null) {
+    if (view !== seasonView && typeof window !== 'undefined' && selectedGameId !== null) {
       syncUrl(selectedGameId, view);
     }
-  }, [selectedGameId, syncUrl]);
+  }, [seasonView, selectedGameId, syncUrl]);
 
   // Keep the scope stamped on the URL after in-app navigation so every page
   // URL stays shareable in the global scheme (spec L4). Idempotent: only
