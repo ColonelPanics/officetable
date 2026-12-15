@@ -1160,9 +1160,12 @@ export function checkAchievements(context: AchievementContext): AchievementResul
           FROM matches m
           JOIN match_participants mp ON m.id = mp.match_id
           WHERE m.game_id = ? AND m.id < ? AND m.season_id = ? AND mp.player_id = ?
+            -- must be a real head-to-head: winner absent -> my_score is NULL,
+            -- and JS treats "score > null" as "score > 0" (always true)
+            AND EXISTS (SELECT 1 FROM match_participants mpw WHERE mpw.match_id = m.id AND mpw.player_id = ?)
           ORDER BY m.played_at DESC, m.id DESC
           LIMIT 5
-        `).all(loserId, winnerId, gameId, matchId, seasonId, loserId) as
+        `).all(loserId, winnerId, gameId, matchId, seasonId, loserId, winnerId) as
           | { streaker_score: number; my_score: number }[];
 
         if (h2h.length < 5) continue;
