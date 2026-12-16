@@ -71,7 +71,16 @@ const redP = parts.find(p => p.player_id === red)!;
 const blueP = parts.find(p => p.player_id === blue)!;
 assert(redP.score === 3 && blueP.score === 7, `scores must land on the right players (red ${redP.score}, blue ${blueP.score})`);
 
-// negative: a lineup that matches NO open gamble returns null
+// negative: a lineup that matches NO live gamble returns null
 assert(findAttachedGamble(1, [{ team: 0, player_ids: [red, 999], score: 5 }, { team: 1, player_ids: [bettor], score: 5 }]) === null, 'non-matching lineup must not attach');
+
+// negative: a FUTURE bet still taking bets ('open') must not attach — a
+// regular record between its roster is a plain match, not a settle
+const futureScheduled = new Date(Date.now() + 60 * 60_000).toISOString().replace('T', ' ').slice(0, 19) + 'Z';
+const futureChallengeId = createChallenge(1, red, blue, { entryFee: 50, scheduledAt: futureScheduled, side: 'red', payoutLine: 'true_even' });
+respondToChallenge(futureChallengeId, blue, 'accept');
+const futureGmId = (db.prepare(`SELECT gamble_match_id FROM challenges WHERE id = ?`).get(futureChallengeId) as { gamble_match_id: number }).gamble_match_id;
+assert(getGambleMatch(futureGmId)!.status === 'open', 'future bet should still be open');
+assert(findAttachedGamble(1, [{ team: 0, player_ids: [red], score: 10 }, { team: 1, player_ids: [blue], score: 0 }]) === null, 'open (future) bet must not attach');
 
 console.log('flip-attach: all assertions passed —', settledGm.status, 'match', summary.matchId);

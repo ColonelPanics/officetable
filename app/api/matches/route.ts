@@ -222,10 +222,10 @@ export async function POST(request: NextRequest) {
       timeline = checked.timeline;
     }
 
-    // Gamble settle hook: a two-team record whose roster seats match an open
-    // gamble match (either side order — red/blue sides compare as SETS, so
-    // A & B vs B & A on Team 1 both attach) settles that gamble — team gambles
-    // (1v2, 2v2…) included. The match is recorded once, through
+    // Gamble settle hook: a two-team record whose roster seats match a LIVE
+    // gamble match (bets closed, not yet timed out) settles that gamble —
+    // team gambles (1v2, 2v2…) included. A future bet still taking bets
+    // ('open') never attaches: the recorded match is just a regular match. The match is recorded once, through
     // settleGambleMatch's own processMatch.
     //
     // Trust guard: settling moves real money (player shares + the pot), so the

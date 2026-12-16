@@ -960,9 +960,12 @@ function challengeHasSlots(challengeId: number): boolean {
 }
 
 /**
- * The open/awaiting gamble match (for this game) whose roster seats match the
- * two recorded sides — either side order — with the teams NORMALISED to the
- * gamble's red/blue seating. The seat comparison is order-free SETS, but
+ * The LIVE gamble match (for this game) whose roster seats match the two
+ * recorded sides — either side order — with the teams NORMALISED to the
+ * gamble's red/blue seating. "Live" = bets closed, result not yet overdue:
+ * syncStatuses moves past bets into 'awaiting_score' and voids timed-out
+ * ones, so a future bet still taking bets ('open') must NOT attach — the
+ * record between its roster is then just a regular non-gamble match. The seat comparison is order-free SETS, but
  * settleGambleMatch picks its sides by the `team` field, so a lineup recorded
  * in the opposite orientation must have its labels rewritten here (and the
  * live timeline's team indexes remapped by the caller when `flipped`).
@@ -974,7 +977,7 @@ export function findAttachedGamble(
 ): { gambleId: number; teams: { team: number; player_ids: number[]; score: number }[]; rosterAll: number[]; flipped: boolean } | null {
   const openGambleRows = db.prepare(`
     SELECT id FROM gamble_matches
-    WHERE game_id = ? AND status IN ('open', 'awaiting_score')
+    WHERE game_id = ? AND status = 'awaiting_score'
     ORDER BY id DESC
   `).all(gameId) as { id: number }[];
   const rosterStmt = db.prepare(`
