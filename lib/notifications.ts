@@ -1,4 +1,4 @@
-interface MatchNotification {
+export interface MatchNotification {
   gameName: string;
   imageUrl?: string | null;
   matchId: number;
@@ -28,7 +28,8 @@ interface MatchNotification {
     description: string;
     scope?: string;
     notable?: boolean;
-  }[];
+  }[];  /** Settled-gamble money lines (bets paid, pot split) rendered below the score. */
+  settleLines?: string[];
   /** Dedicated all-time record lines (R8) — this match set/extended all-time records. */
   allTimeRecords?: { description: string }[];
   timestamp: string;
@@ -44,7 +45,7 @@ const MUTED_COLOR = '#9aa0a6';
 const TEAM_COLORS = ['#1147D1', '#D13011', '#8430ce', '#0b8043'];
 
 /** Minimal HTML escaping for names embedded in Chat card markup. */
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
@@ -191,6 +192,7 @@ export function buildChatCardsPayload(match: MatchNotification): Record<string, 
   );
 
   const hasExtraInfo = Boolean(match.notes?.trim())
+    || Boolean(match.settleLines && match.settleLines.length > 0)
     || Boolean(match.achievements && match.achievements.length > 0)
     || Boolean(match.punditry && match.punditry.length > 0);
 
@@ -214,6 +216,11 @@ export function buildChatCardsPayload(match: MatchNotification): Record<string, 
         text: `<i>\u{1F4AC} ${match.notes.trim()}</i>`
       }
     });
+  }
+
+  // Gamble money lines (when this match settled a gamble): bets paid, pot split
+  if (match.settleLines && match.settleLines.length > 0) {
+    widgets.push({ textParagraph: { text: match.settleLines.join('<br>') } });
   }
 
   // Dedicated all-time record line (R8) — leads when history was made

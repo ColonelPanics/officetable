@@ -11,6 +11,8 @@ import { processMatch, correctMatch } from './elo';
 import { getBank, assertBankLinked, kickBankSync, alcesMirrorEnabled, enqueueHoldResolution } from './bank';
 import { computeOddsLadder } from './gambleOdds';
 import { announceBetsClosed, announceCancelled } from './gambleNotifications';
+import { captureRanks, sendMatchResultNotification } from './matchNotifications';
+import { escapeHtml } from './notifications';
 import { normaliseStartDate, toDbDate } from './seasons';
 import type {
   Bet,
@@ -28,6 +30,7 @@ import type {
 } from './types';
 import { parsePointTimeline } from './timeline';
 import type { PointTimeline } from './types';
+import type { ProcessedMatch } from './elo';
 
 // Every tunable rule in one place — change here, never schema surgery.
 export const GAMBLE_RULES = {
@@ -1175,6 +1178,14 @@ export function settleGambleMatch(
     );
   }
 
+  // Rank snapshot BEFORE the Elo replay — the settle's chat card shows rank
+  // shifts, and after the commit the "before" table is gone.
+  const rankBefore = captureRanks(gm.game_id);
+
+  // The processMatch result (elo swing, season, achievement payouts) feeds the
+  // settle's chat card; assigned inside the transaction, read after it commits.
+  let processed: ProcessedMatch | undefined;
+
   const settle = db.transaction((): SettleSummary => {
     // Payouts go to every rostered player as real central-bank transfers
     for (const pid of new Set(roster.map(p => p.player_id))) {
@@ -1192,7 +1203,7 @@ export function settleGambleMatch(
   // 1. Record the real match via the existing Elo flow — the FULL roster
   //    (every seat contributes to the team Elo sum), matching what the
   //    correction replay records.
-    const processed = processMatch({
+    processed = processMatch({
       game_id: gm.game_id,
       notes: notes ?? undefined,
       teams: [
@@ -1437,7 +1448,40 @@ export function settleGambleMatch(
   const summary = settle();
   // Payouts/fees moved — push them toward the central bank (bounded drain).
   kickBankSync();
+
+  // Full match card for the settle: the shared post-match notification with
+  // the gamble's money lines appended — same card a plain match record gets
+  // (face-off, elo swing, achievements, punditry). Fire-and-forget: a webhook
+  // failure must never fail a settled transaction.
+  if (processed) {
+    sendMatchResultNotification({
+      gameId: gm.game_id,
+      matchId: summary.matchId,
+      teams,
+      notes,
+      skillChanges: processed.skillChanges,
+      achievementPayouts: processed.achievementPayouts,
+      seasonId: processed.seasonId,
+      rankBefore,
+      settleLines: settleChatLines(summary),
+    }).catch(err => console.error('gamble settle notification failed:', err));
+  }
+
   return summary;
+}
+
+/** Gamble money lines for the settle's chat card: bets paid + pot split. */
+function settleChatLines(summary: SettleSummary): string[] {
+  const won = summary.betPayments.filter(p => p.status === 'won');
+  const betsLine = won.length
+    ? `🎲 <b>Gamble settled</b> — ${won.length} of ${summary.betPayments.length} bet${summary.betPayments.length === 1 ? '' : 's'} won, paying ${summary.returns.toLocaleString()} moose bucks: `
+      + won.slice(0, 3).map(w => `${escapeHtml(w.bettor_name)} (picked ${w.pick}, +${w.payout.toLocaleString()})`).join(' · ')
+      + (won.length > 3 ? ` · +${won.length - 3} more` : '')
+    : `🎲 <b>Gamble settled</b> — ${summary.betPayments.length} bet${summary.betPayments.length === 1 ? '' : 's'} staked, none of them won.`;
+  const potLine = summary.pot.houseLoss > 0
+    ? `🪙 The house covered the shortfall — ${summary.pot.houseLoss.toLocaleString()} moose bucks.`
+    : `🪙 Pot split — house ${summary.pot.house.toLocaleString()}, winning side ${summary.pot.winnerShare.toLocaleString()}${summary.entryEvenHit ? ' (evens line hit)' : ''}.`;
+  return [betsLine, potLine];
 }
 
 

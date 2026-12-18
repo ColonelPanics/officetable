@@ -11,7 +11,7 @@ import {
   faceOffWidget,
   type AnnouncementMessage,
 } from './notifications';
-import type { Challenge, ChallengeSlot, GambleMatch, SettleSummary } from './types';
+import type { Challenge, ChallengeSlot, GambleMatch } from './types';
 
 const baseUrl = () => process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -194,36 +194,6 @@ export async function announceBetsClosed(gambleMatch: GambleMatch): Promise<void
     ],
     linkUrl: gameMatchUrl(gambleMatch.id, 'matches'),
     linkText: 'View the match',
-  };
-  await sendAnnouncementNotification(message);
-}
-
-/** Settled — just the result and who got paid; details on the match page. */
-export async function announceSettled(gambleMatch: GambleMatch, summary: SettleSummary): Promise<void> {
-  const winners = summary.betPayments.filter(b => b.status === 'won');
-  const sideNames = (team: 0 | 1, fallback: string) =>
-    (gambleMatch.participants ?? []).filter(p => p.team === team).map(p => p.player_name ?? `Player ${p.player_id}`).join(' & ') || fallback;
-  const red = sideNames(0, gambleMatch.red_player_name ?? 'Player');
-  const blue = sideNames(1, gambleMatch.blue_player_name ?? 'Player');
-  const draw = summary.finalScore.red === summary.finalScore.blue;
-  const redWon = !draw && summary.finalScore.red > summary.finalScore.blue;
-  const message: AnnouncementMessage = {
-    title: draw ? `🤝 ${red} ${summary.finalScore.red}–${summary.finalScore.blue} ${blue} — draw!`
-      : `🏆 ${red} ${summary.finalScore.red}–${summary.finalScore.blue} ${blue}`,
-    subtitle: gambleMatch.game_name,
-    paragraphs: [
-      winners.length
-        ? `${winners.length} winning ${winners.length === 1 ? 'bet' : 'bets'} paid ${moose(summary.returns)}`
-        : 'No winning bets this time',
-    ],
-    widgets: [
-      faceOffWidget(
-        { ...sideCard(gambleMatch, 0, gambleMatch.red_player_id ?? -1, red, { badgeColor: draw ? MUTED : redWon ? WIN : MUTED }), badge: `${summary.finalScore.red}`, muted: !draw && !redWon },
-        { ...sideCard(gambleMatch, 1, gambleMatch.blue_player_id ?? -1, blue, { badgeColor: draw ? MUTED : redWon ? MUTED : WIN }), badge: `${summary.finalScore.blue}`, muted: !draw && redWon },
-      ),
-    ],
-    linkUrl: gameMatchUrl(gambleMatch.id, 'matches'),
-    linkText: 'Full settlement',
   };
   await sendAnnouncementNotification(message);
 }

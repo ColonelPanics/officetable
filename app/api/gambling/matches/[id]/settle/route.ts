@@ -7,7 +7,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { settleGambleMatch, getGambleMatch, getGambleParticipants } from '@/lib/gamble';
-import { announceSettled } from '@/lib/gambleNotifications';
 import { gambleErrorResponse, requirePlayerId, requireSessionPlayer } from '@/lib/gambleApi';
 import { validatePointTimeline } from '@/lib/timeline';
 
@@ -66,7 +65,8 @@ export async function POST(
       { team: 1, player_ids: bluePlayerIds, score: blueScore },
     ], body.notes ?? `gamble #${matchId}`, timeline);
 
-    announceSettled(gm, summary).catch(err => console.error('gamble announce failed:', err));
+    // The full chat card (with the gamble money lines) is sent from inside
+    // settleGambleMatch — shared flow, so both settle paths notify identically.
 
     revalidatePath('/', 'layout');
     return NextResponse.json({ summary }, { status: 201 });

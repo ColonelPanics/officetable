@@ -2,12 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import db from '@/lib/db';
 import { processMatch } from '@/lib/elo';
-import { sendGoogleChatNotification, buildMatchNotification } from '@/lib/notifications';
-import { getAchievementsForMatch } from '@/lib/achievements';
 import { getPunditryForMatch } from '@/lib/punditry';
-import { resolveScopeSeasonId, getCurrentSeason, getSeason } from '@/lib/seasons';
-import { syncStatuses, settleGambleMatch, getGambleMatch, findAttachedGamble, GambleError } from '@/lib/gamble';
-import { announceSettled } from '@/lib/gambleNotifications';
+import { resolveScopeSeasonId } from '@/lib/seasons';
+import { syncStatuses, settleGambleMatch, findAttachedGamble, GambleError } from '@/lib/gamble';
+import { captureRanks, sendMatchResultNotification } from '@/lib/matchNotifications';
 import { requirePlayerId } from '@/lib/gambleApi';
 import { readSessionPlayer } from '@/lib/session';
 import { validatePointTimeline } from '@/lib/timeline';
@@ -304,8 +302,6 @@ export async function POST(request: NextRequest) {
           }
           throw e;
         }
-        const gmFull = getGambleMatch(attached.gambleId)!;
-        announceSettled(gmFull, summary).catch(err => console.error('gamble announce failed:', err));
         revalidatePath('/', 'layout');
         // match_id returned so the live scorer routes to the match report it
         // just generated (the bet attach itself is invisible from the
@@ -318,137 +314,28 @@ export async function POST(request: NextRequest) {
     const gameStmt = db.prepare('SELECT name, image_url FROM games WHERE id = ?');
     const game = gameStmt.get(game_id) as { name: string; image_url?: string | null } | undefined;
 
-    // Get player names for notification
-    const playerIds = teams.flatMap(t => t.player_ids);
-    const placeholders = playerIds.map(() => '?').join(',');
-    const playersStmt = db.prepare(`SELECT id, name, avatar_url FROM players WHERE id IN (${placeholders})`);
-    const players = playersStmt.all(...playerIds) as { id: number; name: string; avatar_url: string | null }[];
-    const playerNameMap = new Map(players.map(p => [p.id, p.name]));
-
-    // Build avatar URLs for players that have one (used in Google Chat notifications).
-    // Avatar URLs are external links, so they're embeddable by Chat regardless of
-    // where the app itself is hosted.
-    const playerAvatarMap = new Map<number, string>();
-    for (const p of players) {
-      if (p.avatar_url) {
-        playerAvatarMap.set(p.id, p.avatar_url);
-      }
-    }
-
-    // Rank shifts are calculated against the same table shown on the
-    // leaderboard: retired players AND inactive players (no match within
-    // inactive_threshold_days) are hidden, so they must not affect ranks.
-    const thresholdSetting = db.prepare(`SELECT value FROM settings WHERE key = 'inactive_threshold_days'`).get() as { value: string } | undefined;
-    const inactiveThresholdDays = thresholdSetting ? parseInt(thresholdSetting.value, 10) : 60;
-    const inactiveCutoffMs = Date.now() - inactiveThresholdDays * 24 * 60 * 60 * 1000;
-
-    // Last match date per player in this game (before this match is recorded)
-    const lastMatchRows = db.prepare(`
-      SELECT mp.player_id, MAX(m.played_at) as last_match_at
-      FROM match_participants mp
-      JOIN matches m ON mp.match_id = m.id
-      WHERE m.game_id = ?
-      GROUP BY mp.player_id
-    `).all(game_id) as { player_id: number; last_match_at: string }[];
-    const playerLastMatch = new Map<number, string>();
-    for (const row of lastMatchRows) {
-      playerLastMatch.set(row.player_id, row.last_match_at);
-    }
-
-    // A player is ranked if they're not retired and have played recently enough
-    const isRanked = (playerId: number) => {
-      const lastMatchAt = playerLastMatch.get(playerId);
-      return lastMatchAt !== undefined && new Date(lastMatchAt.replace(' ', 'T')).getTime() >= inactiveCutoffMs;
-    };
-
-    const fetchRankings = () => {
-      // Rank-shift calc runs on the SEASON ledger (the live competition).
-      const currentSeasonId = getCurrentSeason()?.id ?? 0;
-      return (db.prepare(`
-        SELECT pr.player_id, pr.elo
-        FROM player_ratings pr
-        JOIN players p ON pr.player_id = p.id
-        WHERE pr.game_id = ? AND pr.season_id = ? AND (p.status IS NULL OR p.status != 'retired')
-        ORDER BY pr.elo DESC, p.name ASC
-      `).all(game_id, currentSeasonId) as { player_id: number; elo: number }[])
-        .filter(row => isRanked(row.player_id));
-    };
-
-    const toRankMap = (rankings: { player_id: number }[]) => {
-      const map = new Map<number, number>();
-      rankings.forEach((row, index) => map.set(row.player_id, index + 1));
-      return map;
-    };
-
-    const rankBefore = toRankMap(fetchRankings());
+    // Rank snapshot BEFORE the match's Elo update — the card diffs the shift.
+    // (Rank-shift capture lives in lib/matchNotifications, shared with the
+    // gamble-settle card; only the pre-match ranks are snapshotted here.)
+    const rankBefore = captureRanks(game_id as number);
 
     // Process match and get skill changes
     const result = processMatch({ game_id, notes, teams, timeline });
 
-    // Get rankings AFTER the match
-    const rankAfter = toRankMap(fetchRankings());
-
-    // Calculate rank changes (positive = moved up, negative = moved down).
-    // Players who were unranked before the match (e.g. inactive players
-    // returning after a long break) aren't shown a rank shift.
-    const rankChanges = new Map<number, number>();
-    for (const playerId of playerIds) {
-      const before = rankBefore.get(playerId);
-      const after = rankAfter.get(playerId);
-      if (before === undefined || after === undefined) continue;
-      // Rank change: positive means moved UP in ranking (lower number is better)
-      rankChanges.set(playerId, before - after);
-    }
-
-    // Get achievements earned in this match (payout shown once per player —
-    // achievementPayouts holds each player's TOTAL paid for the match)
-    const payoutShown = new Set<number>();
-    const matchAchievements = getAchievementsForMatch(result.matchId);
-    const matchAchievementsWithPayout = matchAchievements.map(a => {
-      const firstForPlayer = !payoutShown.has(a.player_id);
-      payoutShown.add(a.player_id);
-      return { ...a, payout: firstForPlayer ? result.achievementPayouts.get(a.player_id) : undefined };
-    });
-
-    // Get punditry facts for this match
-    const punditryFacts = getPunditryForMatch(result.matchId);
-    const notablePunditry = punditryFacts.filter(p => p.notable);
-
-    // R8: dedicated all-time record lines — the match set/extended an all-time
-    // participant record (elo high/low or win/loss streak, per A4)
-    const ALLTIME_RECORD_TYPES = new Set(['highest_skill', 'lowest_skill', 'longest_win_streak', 'longest_lose_streak']);
-    const allTimeRecords = notablePunditry
-      .filter(p => p.scope === 'all-time' && ALLTIME_RECORD_TYPES.has(p.type))
-      .map(p => ({ description: p.description }));
-    // All-time records are promoted to their own 🏆 section, so the punditry
-    // block carries the remaining notable lines only (no duplication)
-    const notableNonRecordPunditry = notablePunditry
-      .filter(p => !(p.scope === 'all-time' && ALLTIME_RECORD_TYPES.has(p.type)));
-    const seasonLabel = getSeason(result.seasonId)?.name ?? null;
-
-    // Send notification (async, don't wait for it)
+    // Send the full match card (face-off, elo swing, achievements, punditry)
+    // async — don't wait for it. (Attached gambles already sent the card from
+    // settleGambleMatch, with the gamble's money lines appended.)
     if (game) {
-      const notification = buildMatchNotification(
-        game.name,
-        result.matchId,
+      sendMatchResultNotification({
+        gameId: game_id as number,
+        matchId: result.matchId,
         teams,
-        playerNameMap,
-        result.skillChanges,
-        game.image_url,
         notes,
-        rankChanges,
-        matchAchievementsWithPayout.map(a => ({
-          playerId: a.player_id,
-          achievementName: a.achievement_name,
-          achievementIcon: a.achievement_icon,
-          payout: a.payout
-        })),
-        notableNonRecordPunditry.map(p => ({ description: p.description, scope: p.scope, notable: true })),
-        playerAvatarMap,
-        seasonLabel,
-        allTimeRecords
-      );
-      sendGoogleChatNotification(notification).catch(err => {
+        skillChanges: result.skillChanges,
+        achievementPayouts: result.achievementPayouts,
+        seasonId: result.seasonId,
+        rankBefore,
+      }).catch(err => {
         console.error('Failed to send notification:', err);
       });
     }
